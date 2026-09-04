@@ -21,12 +21,14 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)):
 
     token = create_access_token({
         "sub": str(user.id),
-        "role": user.role.value,
+        "office": user.office.value,
+        "role": user.role,
         "municipality": user.municipality.value if user.municipality else None,
     })
 
     return LoginResponse(
         access_token=token,
-        role=user.role.value,
+        office=user.office.value,
+        role=user.role,
         municipality=user.municipality.value if user.municipality else None,
     )
