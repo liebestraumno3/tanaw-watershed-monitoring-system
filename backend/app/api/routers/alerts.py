@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from datetime import datetime
@@ -8,6 +8,8 @@ from app.core.deps import get_current_user
 from app.models.models import Alert, DegradationEvent, DamLevel, User
 from app.core.enums import AlertStatus
 from app.schemas.alerts import AlertsSummaryOut
+from app.schemas.notify import NotifyTestRequest, NotifyTestResponse
+from app.services.notify import simulate_notification
 
 router = APIRouter()
 
@@ -61,3 +63,22 @@ def get_alerts_summary(
         hectares_lost_this_month=hectares_lost_this_month,
         dam_levels=latest_readings,
     )
+
+
+@router.post("/{alert_id}/notify-test", response_model=NotifyTestResponse)
+def notify_test(
+    alert_id: int,
+    payload: NotifyTestRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    alert = db.query(Alert).filter(Alert.id == alert_id).first()
+    if alert is None:
+        raise HTTPException(status_code=404, detail="Alert not found")
+
+    try:
+        result = simulate_notification(db, alert, payload.channel)
+    except ValueError as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+    return result
