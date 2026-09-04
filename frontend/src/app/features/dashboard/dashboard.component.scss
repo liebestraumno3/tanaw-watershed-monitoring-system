@@ -1,65 +1,51 @@
-.dashboard {
-  padding: 2rem;
-  font-family: sans-serif;
+main {
+  padding: var(--space-8);
 }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 2rem;
-
-  h1 {
-    color: #1B3A4B;
-  }
-
-  .header-actions {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-
-    a {
-      color: #1B3A4B;
-      font-size: 0.9rem;
-    }
-
-    button {
-      padding: 0.5rem 1rem;
-      background: #F2F5F3;
-      border: 1px solid #D5DDE0;
-      border-radius: 6px;
-      cursor: pointer;
-    }
-  }
+.status-text {
+  color: var(--color-moss);
+  font-size: 0.9rem;
 }
 
 .cards {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--space-6);
 }
 
 .card {
-  background: white;
-  border: 1px solid #E0E5E7;
-  border-radius: 10px;
-  padding: 1.25rem 1.5rem;
-  min-width: 180px;
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-6) var(--space-8);
 
   .label {
     font-size: 0.8rem;
-    color: #6B7A80;
-    margin: 0 0 0.5rem;
+    color: var(--color-moss);
+    margin: 0 0 var(--space-2);
   }
 
   .value {
     font-size: 1.75rem;
-    font-weight: 700;
-    color: #1B3A4B;
+    font-weight: 500;
+    color: var(--color-basin-navy);
     margin: 0;
   }
 }
 
 .error {
-  color: #C0392B;
+  color: var(--color-alert-terracotta);
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--color-canopy);
+  margin: var(--space-2) 0 0;
+}
+
+.office-label {
+  font-size: 0.8rem;
+  opacity: 0.85;
+  padding-right: var(--space-3);
+  border-right: 1px solid rgba(255,255,255,0.2);
 }

@@ -1,35 +1,35 @@
-.alerts-page {
-  padding: 2rem;
-  font-family: sans-serif;
+main {
+  padding: var(--space-6);
 }
 
-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
+h1 {
+  margin-bottom: var(--space-4);
+  color: var(--color-basin-navy);
+}
 
-  h1 { color: #1B3A4B; }
-  a { color: #1B3A4B; font-size: 0.9rem; }
+.status-text {
+  color: var(--color-moss);
+  font-size: 0.9rem;
 }
 
 .filters {
   display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
 
   button {
-    padding: 0.4rem 0.9rem;
-    border: 1px solid #D5DDE0;
+    padding: var(--space-1) var(--space-3);
+    border: 1px solid var(--color-border);
     border-radius: 20px;
     background: white;
     cursor: pointer;
     font-size: 0.85rem;
+    font-family: var(--font-body);
 
     &.active {
-      background: #1B3A4B;
+      background: var(--color-basin-navy);
       color: white;
-      border-color: #1B3A4B;
+      border-color: var(--color-basin-navy);
     }
   }
 }
@@ -38,31 +38,39 @@ table {
   width: 100%;
   border-collapse: collapse;
   background: white;
+  border-radius: var(--radius-card);
+  overflow: hidden;
 
   th, td {
     text-align: left;
-    padding: 0.75rem 1rem;
-    border-bottom: 1px solid #E0E5E7;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
     font-size: 0.9rem;
   }
 
   th {
-    color: #6B7A80;
+    color: var(--color-moss);
     font-weight: 600;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
     text-transform: uppercase;
+    letter-spacing: 0.03em;
   }
 }
 
+.clickable-row {
+  cursor: pointer;
+  &:hover { background: var(--color-bg); }
+}
+
 .badge {
-  padding: 0.2rem 0.6rem;
-  border-radius: 12px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-badge);
   font-size: 0.75rem;
   font-weight: 600;
 }
 
-.severity-normal { background: #E8F0EC; color: #2E7D32; }
-.severity-watch { background: #FFF4E0; color: #B36B00; }
-.severity-elevated { background: #FDECEA; color: #C0392B; }
+.severity-normal { background: rgba(27, 67, 50, 0.12); color: var(--color-canopy); }
+.severity-watch { background: rgba(217, 164, 65, 0.15); color: var(--color-watch-amber); }
+.severity-elevated { background: rgba(179, 69, 30, 0.12); color: var(--color-alert-terracotta); }
 
-.error { color: #C0392B; }
+.error { color: var(--color-alert-terracotta); }

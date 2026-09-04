@@ -1,0 +1,88 @@
+main {
+  padding: var(--space-6);
+  max-width: 700px;
+}
+
+.status-text {
+  color: var(--color-moss);
+  font-size: 0.9rem;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+
+  h1 { color: var(--color-basin-navy); }
+}
+
+.badge {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-badge);
+  background: rgba(27, 67, 50, 0.12);
+  color: var(--color-canopy);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  margin-bottom: var(--space-6);
+}
+
+.stat {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+
+  .label { font-size: 0.75rem; color: var(--color-moss); margin: 0 0 var(--space-1); }
+  .value { font-size: 1.3rem; font-weight: 500; color: var(--color-basin-navy); margin: 0; }
+}
+
+.correlation-panel {
+  background: rgba(217, 164, 65, 0.08);
+  border: 1px solid var(--color-watch-amber);
+  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  margin-bottom: var(--space-6);
+
+  h2 { font-size: 1.1rem; color: var(--color-basin-navy); margin-bottom: var(--space-2); }
+
+  .disclaimer {
+    font-size: 0.85rem;
+    color: var(--color-moss);
+    margin-bottom: var(--space-3);
+  }
+
+  .signal-row p { margin: var(--space-1) 0; font-size: 0.9rem; }
+  .none { color: var(--color-moss); font-style: italic; }
+}
+
+.actions {
+  h2 { font-size: 1.1rem; color: var(--color-basin-navy); margin-bottom: var(--space-3); }
+
+  button {
+    padding: var(--space-2) var(--space-4);
+    margin-right: var(--space-2);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    background: white;
+    cursor: pointer;
+    font-weight: 600;
+    font-family: var(--font-body);
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    &.confirm:not(:disabled) { background: var(--color-canopy); color: white; border-color: var(--color-canopy); }
+    &.dismiss:not(:disabled) { background: var(--color-alert-terracotta); color: white; border-color: var(--color-alert-terracotta); }
+  }
+}
+
+.error { color: var(--color-alert-terracotta); }

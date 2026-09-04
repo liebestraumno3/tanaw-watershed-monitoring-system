@@ -108,3 +108,18 @@
 | This file | `docs/TODO.md` |
 | Local DB | Postgres.app → `psql -h localhost -U $(whoami) -d tanaw` |
 | Local backend | `cd backend && python3 -m uvicorn app.main:app --reload` → `http://127.0.0.1:8000/docs` |
+
+---
+
+## Dashboard (Screen 2) rebuild — matching classmate's Figma mock
+
+*Reference: figma mock in `docs/` (add the exported PNG here) — matches Cheatsheet §Screen 2 exactly: risk badge = concentric rings, left 60% map, right 40% cards, bottom mini timeline strip. Current implementation is a rough functional placeholder — rebuild in these chunks, not all at once:*
+
+- [ ] 🟡 Icon sidebar rail (left edge — dashboard/notifications/layers/info icons)
+- [ ] 🟡 Header: TANAW wordmark + tagline, date/time, office + province on the right
+- [ ] 🔴 Circular "Watch/Normal/Elevated" risk badge — concentric rings, replaces plain badge text
+- [ ] 🟡 Active Alerts card — count + breakdown chips (e.g. "2 Critical, 5 Watch")
+- [ ] 🟡 Dam/Reservoir levels as horizontal progress bars (not just plain numbers) — color-coded Normal/Caution/Alert
+- [ ] 🟢 Flood Risk Index sparkline strip at the bottom (needs historical data — placeholder until real dam/NDVI history exists)
+- [ ] 🟢 Actual Leaflet map with hotspot pins (needs real lat/lng from watershed_boundary + degradation_events — currently placeholder)
+- [ ] 🟢 Legend (Alert Zone / Watch Zone / Monitor) matching pin colors

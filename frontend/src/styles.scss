@@ -1,1 +1,105 @@
-/* You can add global styles to this file, and also import other style files */
+@import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --color-canopy: #1B4332;
+  --color-moss: #52796F;
+  --color-basin-navy: #1B263B;
+  --color-watch-amber: #D9A441;
+  --color-alert-terracotta: #B3451E;
+  --color-bg: #F2F4EF;
+  --color-ink: #1C2321;
+  --color-card-bg: #FFFFFF;
+  --color-border: #DDE3DC;
+
+  --font-display: 'Public Sans', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --font-mono: 'IBM Plex Mono', monospace;
+
+  // 8px base spacing scale — per UI/UX Cheatsheet §1.4. Only use these values.
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+
+  --radius-card: 8px;
+  --radius-badge: 4px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  margin: 0;
+}
+
+.app-header {
+  background: var(--color-basin-navy);
+  color: white;
+  padding: var(--space-4) var(--space-8);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid var(--color-canopy);
+    display: inline-block;
+    position: relative;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border-radius: 50%;
+      border: 2px solid var(--color-watch-amber);
+    }
+  }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: 0.85rem;
+    opacity: 0.9;
+  }
+
+  a, button {
+    color: white;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    text-decoration: none;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-card);
+    cursor: pointer;
+
+    &:hover { background: rgba(255, 255, 255, 0.16); }
+  }
+}
+
+.data-mono {
+  font-family: var(--font-mono);
+}

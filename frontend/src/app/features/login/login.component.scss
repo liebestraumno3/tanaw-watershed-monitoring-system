@@ -3,11 +3,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #F2F5F3; // placeholder "Mist" — Ecal to replace with real token
+  background-color: var(--color-bg);
 }
 
 .login-card {
-  background: #FFFFFF;
+  background: var(--color-card-bg);
   border-radius: 12px;
   padding: 2.5rem;
   width: 100%;
@@ -20,15 +20,17 @@
   margin-bottom: 2rem;
 
   h1 {
+    font-family: var(--font-display);
     font-size: 1.75rem;
     font-weight: 700;
-    color: #1B3A4B; // placeholder "Basin Navy"
+    color: var(--color-basin-navy);
     margin: 0;
   }
 
   .tagline {
+    font-family: var(--font-body);
     font-size: 0.875rem;
-    color: #6B7A80;
+    color: var(--color-moss);
     margin-top: 0.25rem;
   }
 }
@@ -40,21 +42,23 @@ form {
 }
 
 label {
+  font-family: var(--font-body);
   font-size: 0.8rem;
   font-weight: 600;
-  color: #3A4A50;
+  color: var(--color-ink);
   margin-top: 0.75rem;
 }
 
 input {
+  font-family: var(--font-body);
   padding: 0.65rem 0.85rem;
-  border: 1px solid #D5DDE0;
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   font-size: 0.95rem;
 
   &:focus {
     outline: none;
-    border-color: #1B3A4B;
+    border-color: var(--color-basin-navy);
   }
 
   &:disabled {
@@ -63,7 +67,7 @@ input {
 }
 
 .error {
-  color: #C0392B;
+  color: var(--color-alert-terracotta);
   font-size: 0.85rem;
   margin: 0.5rem 0 0;
 }
@@ -71,11 +75,12 @@ input {
 button {
   margin-top: 1.5rem;
   padding: 0.75rem;
-  background: #1B3A4B;
+  background: var(--color-basin-navy);
   color: white;
   border: none;
   border-radius: 8px;
   font-weight: 600;
+  font-family: var(--font-body);
   cursor: pointer;
 
   &:disabled {
@@ -84,7 +89,7 @@ button {
   }
 
   &:hover:not(:disabled) {
-    background: #142B37;
+    background: #142033;
   }
 }
 
@@ -93,7 +98,7 @@ button {
   text-align: center;
   margin-top: 1.5rem;
   font-size: 0.8rem;
-  color: #6B7A80;
+  color: var(--color-moss);
   text-decoration: none;
 
   &:hover {

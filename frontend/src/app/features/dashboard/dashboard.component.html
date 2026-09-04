@@ -1,27 +1,34 @@
 <div class="dashboard">
-  <header>
-    <h1>TANAW Dashboard</h1>
-    <div class="header-actions">
+  <header class="app-header">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      TANAW
+    </div>
+    <div class="header-meta">
+      <span class="office-label">{{ officeLabel }}</span>
       <a routerLink="/alerts">View Alerts</a>
       <button (click)="logout()">Log out</button>
     </div>
   </header>
 
-  <p *ngIf="isLoading">Loading…</p>
-  <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+  <main>
+    <p *ngIf="isLoading" class="status-text">Loading your dashboard…</p>
+    <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
 
-  <div class="cards" *ngIf="summary">
-    <div class="card">
-      <p class="label">Active Alerts</p>
-      <p class="value">{{ summary.active_alerts_count }}</p>
+    <div class="cards" *ngIf="summary">
+      <div class="card">
+        <p class="label">Active Alerts</p>
+        <p class="value data-mono">{{ summary.active_alerts_count }}</p>
+        <p class="hint" *ngIf="summary.active_alerts_count === 0">No active alerts in your area right now.</p>
+      </div>
+      <div class="card">
+        <p class="label">Hectares Lost This Month</p>
+        <p class="value data-mono">{{ summary.hectares_lost_this_month }} ha</p>
+      </div>
+      <div class="card" *ngFor="let dam of summary.dam_levels">
+        <p class="label">{{ dam.dam_name }}</p>
+        <p class="value data-mono">{{ dam.level_m }}m</p>
+      </div>
     </div>
-    <div class="card">
-      <p class="label">Hectares Lost This Month</p>
-      <p class="value">{{ summary.hectares_lost_this_month }}</p>
-    </div>
-    <div class="card" *ngFor="let dam of summary.dam_levels">
-      <p class="label">{{ dam.dam_name }}</p>
-      <p class="value">{{ dam.level_m }}m</p>
-    </div>
-  </div>
+  </main>
 </div>

@@ -15,6 +15,7 @@ export class DashboardComponent implements OnInit {
   summary: AlertsSummary | null = null;
   isLoading = true;
   errorMessage = '';
+  officeLabel = '';
 
   constructor(
     private dashboardService: DashboardService,
@@ -23,6 +24,7 @@ export class DashboardComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.officeLabel = this.authService.getOfficeLabel();
     this.dashboardService.getSummary().subscribe({
       next: (data) => {
         this.summary = data;
