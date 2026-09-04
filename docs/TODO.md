@@ -16,7 +16,7 @@
 - [x] 🔴 JWT auth guard (`app/core/security.py` → `get_current_user()` dependency) — every other router needs this
 - [x] 🔴 `GET /watershed/boundary` (`watershed.py`)
 - [x] 🔴 `GET /alerts/summary` (`alerts.py`) — backs Screen 2's cards
-- [ ] 🔴 `services/correlation.py` — dam/flood cross-reference logic (§2.2, §4)
+- [x] 🔴 `services/correlation.py` — dam/flood cross-reference logic (§2.2, §4)
 - [ ] 🟡 `POST /alerts/{id}/notify-test` — simulated only, per §2.3
 - [ ] 🔴 DevOps: turn on branch protection on GitHub (Settings → Branches, manual click)
 - [ ] 🔴 DevOps: add all 5 teammates as GitHub collaborators
