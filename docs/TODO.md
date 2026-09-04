@@ -48,7 +48,7 @@
 *The swing role — best used to unblock whichever side is behind, and to own testing since nobody else has QA listed.*
 
 - [x] 🔴 `GET /dam-levels` (`dam_levels.py`)
-- [ ] 🔴 `GET /flood-reports` (`flood_reports.py`)
+- [x] 🔴 `GET /flood-reports` (`flood_reports.py`)
 - [ ] 🔴 `GET /scenes` + `GET /scenes/{id}/image` (`scenes.py`) — returns signed URLs, not raw bytes (§2.3)
 - [ ] 🟡 Integration tests — every router against the API contract, pytest + httpx TestClient (§2.6)
 - [ ] 🟡 Unit tests — Pydantic schema validation, `correlation.py` logic in isolation
