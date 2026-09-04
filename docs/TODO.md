@@ -62,7 +62,7 @@
 
 - [x] 🔴 `ng new` the actual Angular project (currently just an empty scaffold folder — first real frontend commit)
 - [x] 🔴 Screen 1 — Login/Landing: form, "Enter Dashboard" button, invalid-credentials state, loading state
-- [ ] 🔴 Route guard — redirect to Screen 1 if no valid JWT in storage
+- [x] 🔴 Route guard — redirect to Screen 1 if no valid JWT in storage
 - [ ] 🟡 Screen 8 — About/Data Sources (public, no login required — link from Screen 1 footer)
 - [ ] 🟢 Wordmark + contour-ring mark component, reused across screens
 - [ ] 🟢 Mist (light) / Basin Night (dark) theme tokens set up early so every screen after this one just uses them
