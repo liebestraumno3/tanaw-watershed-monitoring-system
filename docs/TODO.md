@@ -80,7 +80,7 @@
 
 ## Morelos, Robbie — Frontend, UI/UX
 
-- [ ] 🔴 Screen 6 — Alerts List, filter bar (municipality/status/date), consuming `GET /events`
+- [x] 🔴 Screen 6 — Alerts List, filter bar (municipality/status/date), consuming `GET /events`
 - [ ] 🔴 Screen 5 — Alert Detail: event info + dam/flood cross-reference panel (label it "co-occurrence," not causation)
 - [ ] 🟡 Screen 4 — Timeline Scrubber, NDVI + dam-level series, flood tick marks — must visually flag data gaps, never fake a flat line
 - [ ] 🟢 Screen 7 — Notification Preview (SMS/email mockup, always labeled "simulation only")
