@@ -1,5 +1,63 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from sqlalchemy import func
+from datetime import datetime
+
+from app.db.session import get_db
+from app.core.deps import get_current_user
+from app.models.models import Alert, DegradationEvent, DamLevel, User
+from app.core.enums import AlertStatus
+from app.schemas.alerts import AlertsSummaryOut
 
 router = APIRouter()
 
-# TODO: implement endpoints for alerts — see docs/BACKEND_CHEATSHEET.md
+
+@router.get("/summary", response_model=AlertsSummaryOut)
+def get_alerts_summary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Scope to the user's municipality unless they're province-wide (PDRRMO/DENR)
+    alert_query = db.query(Alert).filter(Alert.status != AlertStatus.ACKNOWLEDGED)
+    if current_user.municipality is not None:
+        alert_query = alert_query.filter(Alert.municipality == current_user.municipality)
+    active_alerts_count = alert_query.count()
+
+    now = datetime.utcnow()
+    month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    hectares_lost_this_month = (
+        db.query(func.coalesce(func.sum(DegradationEvent.hectares_lost), 0.0))
+        .join(Alert, Alert.event_id == DegradationEvent.id)
+        .filter(Alert.generated_at >= month_start)
+        .filter(
+            Alert.municipality == current_user.municipality
+            if current_user.municipality is not None
+            else True
+        )
+        .scalar()
+    )
+
+    # Most recent reading per dam
+    subq = (
+        db.query(
+            DamLevel.dam_name,
+            func.max(DamLevel.reading_date).label("latest_date"),
+        )
+        .group_by(DamLevel.dam_name)
+        .subquery()
+    )
+    latest_readings = (
+        db.query(DamLevel)
+        .join(
+            subq,
+            (DamLevel.dam_name == subq.c.dam_name)
+            & (DamLevel.reading_date == subq.c.latest_date),
+        )
+        .all()
+    )
+
+    return AlertsSummaryOut(
+        active_alerts_count=active_alerts_count,
+        hectares_lost_this_month=hectares_lost_this_month,
+        dam_levels=latest_readings,
+    )
