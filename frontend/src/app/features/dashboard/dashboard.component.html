@@ -1,7 +1,10 @@
 <div class="dashboard">
   <header>
     <h1>TANAW Dashboard</h1>
-    <button (click)="logout()">Log out</button>
+    <div class="header-actions">
+      <a routerLink="/alerts">View Alerts</a>
+      <button (click)="logout()">Log out</button>
+    </div>
   </header>
 
   <p *ngIf="isLoading">Loading…</p>

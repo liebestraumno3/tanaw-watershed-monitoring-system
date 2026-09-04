@@ -13,12 +13,23 @@ header {
     color: #1B3A4B;
   }
 
-  button {
-    padding: 0.5rem 1rem;
-    background: #F2F5F3;
-    border: 1px solid #D5DDE0;
-    border-radius: 6px;
-    cursor: pointer;
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
+    a {
+      color: #1B3A4B;
+      font-size: 0.9rem;
+    }
+
+    button {
+      padding: 0.5rem 1rem;
+      background: #F2F5F3;
+      border: 1px solid #D5DDE0;
+      border-radius: 6px;
+      cursor: pointer;
+    }
   }
 }
 

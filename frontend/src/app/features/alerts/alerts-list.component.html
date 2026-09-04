@@ -1,0 +1,40 @@
+<div class="alerts-page">
+  <header>
+    <h1>Alerts</h1>
+    <a routerLink="/dashboard">Back to Dashboard</a>
+  </header>
+
+  <div class="filters">
+    <button (click)="onFilterChange('')" [class.active]="statusFilter === ''">All</button>
+    <button (click)="onFilterChange('new')" [class.active]="statusFilter === 'new'">New</button>
+    <button (click)="onFilterChange('under_review')" [class.active]="statusFilter === 'under_review'">Under Review</button>
+    <button (click)="onFilterChange('confirmed')" [class.active]="statusFilter === 'confirmed'">Confirmed</button>
+  </div>
+
+  <p *ngIf="isLoading">Loading…</p>
+  <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+  <p *ngIf="!isLoading && events.length === 0 && !errorMessage">No alerts found.</p>
+
+  <table *ngIf="!isLoading && events.length > 0">
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Hectares Lost</th>
+        <th>NDVI Δ</th>
+        <th>Detector</th>
+        <th>Confidence</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr *ngFor="let event of events">
+        <td>{{ event.id }}</td>
+        <td>{{ event.hectares_lost }} ha</td>
+        <td>{{ event.ndvi_delta }}</td>
+        <td>{{ event.detector_layer }}</td>
+        <td>{{ (event.confidence_score * 100).toFixed(0) }}%</td>
+        <td><span class="badge" [ngClass]="severityClass(event.status)">{{ event.status }}</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>

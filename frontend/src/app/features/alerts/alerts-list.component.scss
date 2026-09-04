@@ -1,0 +1,68 @@
+.alerts-page {
+  padding: 2rem;
+  font-family: sans-serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+
+  h1 { color: #1B3A4B; }
+  a { color: #1B3A4B; font-size: 0.9rem; }
+}
+
+.filters {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+
+  button {
+    padding: 0.4rem 0.9rem;
+    border: 1px solid #D5DDE0;
+    border-radius: 20px;
+    background: white;
+    cursor: pointer;
+    font-size: 0.85rem;
+
+    &.active {
+      background: #1B3A4B;
+      color: white;
+      border-color: #1B3A4B;
+    }
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+
+  th, td {
+    text-align: left;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid #E0E5E7;
+    font-size: 0.9rem;
+  }
+
+  th {
+    color: #6B7A80;
+    font-weight: 600;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+  }
+}
+
+.badge {
+  padding: 0.2rem 0.6rem;
+  border-radius: 12px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.severity-normal { background: #E8F0EC; color: #2E7D32; }
+.severity-watch { background: #FFF4E0; color: #B36B00; }
+.severity-elevated { background: #FDECEA; color: #C0392B; }
+
+.error { color: #C0392B; }
