@@ -1,0 +1,54 @@
+.dashboard {
+  padding: 2rem;
+  font-family: sans-serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 2rem;
+
+  h1 {
+    color: #1B3A4B;
+  }
+
+  button {
+    padding: 0.5rem 1rem;
+    background: #F2F5F3;
+    border: 1px solid #D5DDE0;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+}
+
+.cards {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.card {
+  background: white;
+  border: 1px solid #E0E5E7;
+  border-radius: 10px;
+  padding: 1.25rem 1.5rem;
+  min-width: 180px;
+
+  .label {
+    font-size: 0.8rem;
+    color: #6B7A80;
+    margin: 0 0 0.5rem;
+  }
+
+  .value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #1B3A4B;
+    margin: 0;
+  }
+}
+
+.error {
+  color: #C0392B;
+}

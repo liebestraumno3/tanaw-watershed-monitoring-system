@@ -1,0 +1,24 @@
+<div class="dashboard">
+  <header>
+    <h1>TANAW Dashboard</h1>
+    <button (click)="logout()">Log out</button>
+  </header>
+
+  <p *ngIf="isLoading">Loading…</p>
+  <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+
+  <div class="cards" *ngIf="summary">
+    <div class="card">
+      <p class="label">Active Alerts</p>
+      <p class="value">{{ summary.active_alerts_count }}</p>
+    </div>
+    <div class="card">
+      <p class="label">Hectares Lost This Month</p>
+      <p class="value">{{ summary.hectares_lost_this_month }}</p>
+    </div>
+    <div class="card" *ngFor="let dam of summary.dam_levels">
+      <p class="label">{{ dam.dam_name }}</p>
+      <p class="value">{{ dam.level_m }}m</p>
+    </div>
+  </div>
+</div>
