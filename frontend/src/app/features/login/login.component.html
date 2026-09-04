@@ -1,0 +1,40 @@
+<div class="login-page">
+  <div class="login-card">
+    <div class="brand">
+      <h1>TANAW</h1>
+      <p class="tagline">Watershed monitoring for the Angat basin</p>
+    </div>
+
+    <form (ngSubmit)="onSubmit()" #loginForm="ngForm">
+      <label for="email">Email</label>
+      <input
+        id="email"
+        type="email"
+        name="email"
+        [(ngModel)]="email"
+        placeholder="you@office.gov.ph"
+        [disabled]="isLoading"
+        required
+      />
+
+      <label for="password">Password</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        [(ngModel)]="password"
+        placeholder="••••••••"
+        [disabled]="isLoading"
+        required
+      />
+
+      <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+
+      <button type="submit" [disabled]="isLoading">
+        {{ isLoading ? 'Signing in…' : 'Enter Dashboard' }}
+      </button>
+    </form>
+
+    <a class="about-link" routerLink="/about">About TANAW & Data Sources</a>
+  </div>
+</div>

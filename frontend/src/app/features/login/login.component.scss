@@ -1,0 +1,102 @@
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #F2F5F3; // placeholder "Mist" — Ecal to replace with real token
+}
+
+.login-card {
+  background: #FFFFFF;
+  border-radius: 12px;
+  padding: 2.5rem;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+}
+
+.brand {
+  text-align: center;
+  margin-bottom: 2rem;
+
+  h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: #1B3A4B; // placeholder "Basin Navy"
+    margin: 0;
+  }
+
+  .tagline {
+    font-size: 0.875rem;
+    color: #6B7A80;
+    margin-top: 0.25rem;
+  }
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #3A4A50;
+  margin-top: 0.75rem;
+}
+
+input {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #D5DDE0;
+  border-radius: 8px;
+  font-size: 0.95rem;
+
+  &:focus {
+    outline: none;
+    border-color: #1B3A4B;
+  }
+
+  &:disabled {
+    background: #F5F5F5;
+  }
+}
+
+.error {
+  color: #C0392B;
+  font-size: 0.85rem;
+  margin: 0.5rem 0 0;
+}
+
+button {
+  margin-top: 1.5rem;
+  padding: 0.75rem;
+  background: #1B3A4B;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &:hover:not(:disabled) {
+    background: #142B37;
+  }
+}
+
+.about-link {
+  display: block;
+  text-align: center;
+  margin-top: 1.5rem;
+  font-size: 0.8rem;
+  color: #6B7A80;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
