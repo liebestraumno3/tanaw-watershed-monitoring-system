@@ -1,79 +1,99 @@
-# TANAW — Project TODO & Status
+# TANAW — Team TODO (by person)
 
-*Single source of truth for what's done, what's next, and where everything lives. Update this as you go — check a box, don't delete the line, so progress stays visible for the team and for your adviser.*
+*Source of truth: `TANAW_Complete_Documentation.docx`. Roles below are from that doc's team table. Update the checkboxes as you go — don't delete lines, so progress stays visible for defense prep.*
 
-## Priority Legend
-🔴 **Critical** — blocks other work, needed for MVP demo
-🟡 **Medium** — needed for full paper defense, not blocking daily dev
-🟢 **Low** — nice to have, polish, can slip past deadline
+**Priority:** 🔴 Critical (blocks others / needed for demo) · 🟡 Medium (needed for full defense) · 🟢 Low (polish)
 
 ---
 
-## Backend
+## Hart Jaztin Alejo — Backend, AI/ML, DevOps (Lead)
 
-- [x] 🔴 PostgreSQL + PostGIS running locally
-- [x] 🔴 SQLAlchemy models for all 8 tables (matches Full Paper §3.3)
-- [x] 🔴 Alembic migrations working (`alembic upgrade head`)
-- [x] 🔴 `POST /auth/login` — real JWT auth, bcrypt password hashing
-- [ ] 🔴 JWT auth guard/dependency — reusable `get_current_user()` so other endpoints can require a valid token
-- [ ] 🔴 Role-based scoping — municipal_drrmo users auto-filtered to their own municipality (Backend Cheatsheet §2)
-- [ ] 🔴 `GET /dashboard/summary` — Screen 2 main dashboard data
-- [ ] 🔴 `GET /dashboard/map` — Screen 2 hotspot pins
-- [ ] 🟡 `GET /imagery/before-after/{event_id}` — Screen 3
-- [ ] 🟡 `GET /imagery/timeline` — Screen 4, must flag data gaps as `null` not `0`
-- [ ] 🔴 `GET /events/{id}` — Screen 5 alert detail + correlations
-- [ ] 🟡 `PATCH /events/{id}` — mark reviewed
-- [ ] 🟡 `POST /notifications/simulate` — always `simulated: true`, never live send
-- [ ] 🔴 `GET /events` — Screen 6 alerts list, paginated, scoped
-- [ ] 🟢 `GET /notifications/preview/{event_id}` — Screen 7
-- [ ] 🟢 `GET /public/about` — Screen 8, no auth required
-- [ ] 🟡 `services/correlation.py` — dam/flood correlation logic (Backend Cheatsheet §4)
-- [ ] 🟢 Seed script — realistic demo data for defense day (don't demo with 1 test user)
+**Status as of tonight:** repo live, CI/CD configured, Postgres+PostGIS running locally, all 7 tables migrated (`watershed_boundary`, `ndvi_scenes`, `degradation_events`, `dam_levels`, `flood_reports`, `alerts`, `users`), `POST /auth/login` working end-to-end with real JWT.
 
-## ML Pipeline
+- [x] 🔴 Repo, CI/CD, branch protection setup
+- [x] 🔴 Database schema migrated, matches Complete Doc §2.2
+- [x] 🔴 `POST /auth/login`
+- [ ] 🔴 JWT auth guard (`app/core/security.py` → `get_current_user()` dependency) — every other router needs this
+- [ ] 🔴 `GET /watershed/boundary` (`watershed.py`)
+- [ ] 🔴 `GET /alerts/summary` (`alerts.py`) — backs Screen 2's cards
+- [ ] 🔴 `services/correlation.py` — dam/flood cross-reference logic (§2.2, §4)
+- [ ] 🟡 `POST /alerts/{id}/notify-test` — simulated only, per §2.3
+- [ ] 🔴 DevOps: turn on branch protection on GitHub (Settings → Branches, manual click)
+- [ ] 🔴 DevOps: add all 5 teammates as GitHub collaborators
+- [ ] 🟡 Own `ml/pipeline.py` orchestration once Joevan's individual ML pieces exist
+- [ ] 🟡 Scheduling setup — GitHub Actions scheduled workflow or APScheduler (§2.5)
+- [ ] 🟢 Seed script with realistic demo data before defense day
 
-- [ ] 🔴 GEE authentication + first successful image pull (Sentinel-2)
-- [ ] 🔴 Cloud masking
-- [ ] 🔴 NDVI computation
-- [ ] 🔴 Rule-based threshold detector
-- [ ] 🟡 Random Forest classifier — needs labeled training data first
-- [ ] 🟡 Validation against Global Forest Watch data (precision/recall benchmark, per paper)
-- [ ] 🔴 Write detected events into `events` table with `detector_layer` set
+---
 
-## Frontend
+## Delos Santos, Joevan — Backend, AI/ML
 
-- [ ] 🔴 Angular project actually scaffolded (`ng new`) — currently just an empty folder
-- [ ] 🔴 Login screen wired to `POST /auth/login`, store JWT
-- [ ] 🔴 Route guard — redirect to login if no valid token
-- [ ] 🔴 Main Dashboard (Screen 2) — map + summary cards
-- [ ] 🟡 Before/After Slider (Screen 3)
-- [ ] 🟡 Timeline Scrubber (Screen 4)
-- [ ] 🔴 Alert Detail (Screen 5)
-- [ ] 🔴 Alerts List (Screen 6)
-- [ ] 🟢 Notification Preview (Screen 7)
-- [ ] 🟢 About page (Screen 8)
+*Best pairing: since Hart's building the API skeleton tonight, Joevan should start on the ML pipeline in parallel — they don't block each other until `pipeline.py` needs to write into `degradation_events`.*
 
-## DevOps / Team
+- [ ] 🔴 `ml/ingestion/gee_auth.py` — GEE service account auth (needs a GEE account set up first — flag to Hart if blocked)
+- [ ] 🔴 `ml/ingestion/fetch_scenes.py` — Sentinel-2 primary / Landsat fallback pull + cloud masking
+- [ ] 🔴 `ml/ndvi/compute_ndvi.py` — per-pixel NDVI, writes to `ndvi_scenes`
+- [ ] 🔴 `ml/detectors/rule_based.py` — Layer 1 threshold detector (must work standalone — this is the Month-1 demoable baseline per base Spec §9.1)
+- [ ] 🟡 `ml/detectors/random_forest/features.py` — magnitude, rate, patch compactness/size/shape
+- [ ] 🟡 `ml/detectors/random_forest/train.py` — needs dam/flood ground-truth labels first
+- [ ] 🟡 `ml/detectors/random_forest/evaluate.py` — benchmark vs Global Forest Watch, target ≥80% precision
+- [ ] 🔴 `GET /events` + `GET /events/{id}` (`events.py`) — once Hart's auth guard exists
+- [ ] 🟡 `PATCH /events/{id}` — status transitions (new → under_review → confirmed/dismissed/false_positive)
+- [ ] 🟢 `ml/notebooks/` — exploratory only, never imported by `pipeline.py`
 
-- [x] 🔴 GitHub repo created, README + CI/CD workflows in place
-- [ ] 🔴 Branch protection turned on for `main` (Settings → Branches — needs manual click)
-- [ ] 🔴 All teammates added as collaborators + confirmed they can clone
-- [ ] 🟡 `develop` branch created, team using feature-branch workflow
-- [ ] 🟡 Each teammate has local Postgres + `.env` set up (repeat what we just did, per person)
-- [ ] 🟢 Pre-commit hooks installed by every teammate
+---
 
-## Hosting / Deployment (do this closer to demo day, not now)
+## Millar, John Yzhekiel — Frontend, Backend, QA
 
-- [ ] 🟡 **Backend + Postgres → Railway** — one Railway project, add a Postgres+PostGIS service, deploy `backend/` from GitHub (auto-deploys on push to `main`)
-- [ ] 🟡 **Frontend → Vercel** — connect the GitHub repo, set root directory to `frontend/`, auto-deploys on push
-- [ ] 🟡 Point frontend's API base URL at the deployed Railway backend URL (env var, not hardcoded)
-- [ ] 🟢 Custom domain (optional, only if you want it for the defense)
+*The swing role — best used to unblock whichever side is behind, and to own testing since nobody else has QA listed.*
 
-## Full Paper / Documentation
+- [ ] 🔴 `GET /dam-levels` (`dam_levels.py`)
+- [ ] 🔴 `GET /flood-reports` (`flood_reports.py`)
+- [ ] 🔴 `GET /scenes` + `GET /scenes/{id}/image` (`scenes.py`) — returns signed URLs, not raw bytes (§2.3)
+- [ ] 🟡 Integration tests — every router against the API contract, pytest + httpx TestClient (§2.6)
+- [ ] 🟡 Unit tests — Pydantic schema validation, `correlation.py` logic in isolation
+- [ ] 🟢 CI job: `ml-validate.yml` pipeline smoke test (runs `pipeline.py` end-to-end on a known date range)
+- [ ] 🔴 Once backend endpoints exist: help wire frontend screens to real APIs (pick up whichever screen is behind schedule)
+- [ ] 🟡 QA pass on every screen against "States to Design For" in the Complete Doc §3 before defense (default / loading / error / empty states — not just the happy path)
 
-- [ ] 🟡 Stakeholder interview data (DENR) — mentioned as in-progress in Ch. 3
-- [ ] 🟡 Cost-benefit analysis (Ch. 4) — in progress per paper
-- [ ] 🟢 Update Chapter 3 architecture diagram if backend structure changes from what's documented
+---
+
+## Ecal, Richmon — Frontend, UI/UX
+
+- [ ] 🔴 `ng new` the actual Angular project (currently just an empty scaffold folder — first real frontend commit)
+- [ ] 🔴 Screen 1 — Login/Landing: form, "Enter Dashboard" button, invalid-credentials state, loading state
+- [ ] 🔴 Route guard — redirect to Screen 1 if no valid JWT in storage
+- [ ] 🟡 Screen 8 — About/Data Sources (public, no login required — link from Screen 1 footer)
+- [ ] 🟢 Wordmark + contour-ring mark component, reused across screens
+- [ ] 🟢 Mist (light) / Basin Night (dark) theme tokens set up early so every screen after this one just uses them
+
+---
+
+## Licanda, Celin — Frontend, UI/UX
+
+- [ ] 🔴 Screen 2 — Main Dashboard: header bar, satellite map w/ NDVI-tinted hotspot pins, risk badge, 3 summary cards
+- [ ] 🔴 Municipality-default logic for DRRMO users — map/cards auto-scope to their municipality (§4.2), PDRRMO/DENR see everything
+- [ ] 🟡 Screen 3 — Before/After Slider, consuming `GET /scenes/{id}/image`
+- [ ] 🟢 Loading/error/empty states for the map and cards (not just the happy-path design)
+
+---
+
+## Morelos, Robbie — Frontend, UI/UX
+
+- [ ] 🔴 Screen 6 — Alerts List, filter bar (municipality/status/date), consuming `GET /events`
+- [ ] 🔴 Screen 5 — Alert Detail: event info + dam/flood cross-reference panel (label it "co-occurrence," not causation)
+- [ ] 🟡 Screen 4 — Timeline Scrubber, NDVI + dam-level series, flood tick marks — must visually flag data gaps, never fake a flat line
+- [ ] 🟢 Screen 7 — Notification Preview (SMS/email mockup, always labeled "simulation only")
+
+---
+
+## Shared / whoever's free first
+
+- [ ] 🟡 Everyone: local Postgres + `.env` setup once you're back online (repeat what Hart did tonight — same steps, same `docs/`)
+- [ ] 🟡 Everyone: `git checkout develop`, work on feature branches, PR into `develop` — don't push to `main` directly
+- [ ] 🟢 Install pre-commit hooks locally (`pip install pre-commit && pre-commit install`)
+- [ ] 🟡 Replace every `[SCREENSHOT PLACEHOLDER]` in the Complete Documentation with real Figma/app captures before defense
+- [ ] 🟡 DENR stakeholder interview — still marked in-progress in the paper, needed before role-scoping for DENR is finalized
 
 ---
 
@@ -82,9 +102,9 @@
 | Thing | Location |
 |---|---|
 | Repo | https://github.com/0phem/tanaw-watershed-monitoring |
-| Backend cheatsheet | `docs/BACKEND_CHEATSHEET.md` |
+| Source-of-truth spec | `docs/04-complete-documentation.docx` (or wherever the team drops it in `docs/`) |
+| Backend cheatsheet | `docs/BACKEND_CHEATSHEET.md` *(note: written before the Complete Doc existed — Complete Doc wins on any conflict)* |
 | GitHub/CI setup guide | `docs/GITHUB_SETUP.md` |
 | This file | `docs/TODO.md` |
-| Local DB | Postgres.app, database name `tanaw`, connect via `psql -h localhost -U $(whoami) -d tanaw` |
+| Local DB | Postgres.app → `psql -h localhost -U $(whoami) -d tanaw` |
 | Local backend | `cd backend && python3 -m uvicorn app.main:app --reload` → `http://127.0.0.1:8000/docs` |
-| `.env` (never committed) | `backend/.env` — each teammate makes their own locally |
