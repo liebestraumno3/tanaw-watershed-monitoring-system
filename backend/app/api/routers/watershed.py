@@ -1,0 +1,24 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db
+from app.core.deps import get_current_user
+from app.models.models import WatershedBoundary, User
+from app.schemas.watershed import WatershedBoundaryOut
+
+router = APIRouter()
+
+_cache = {"boundary": None}
+
+
+@router.get("/boundary", response_model=WatershedBoundaryOut)
+def get_boundary(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    if _cache["boundary"] is None:
+        boundary = db.query(WatershedBoundary).first()
+        if boundary is None:
+            raise HTTPException(status_code=404, detail="Watershed boundary not seeded yet")
+        _cache["boundary"] = boundary
+    return _cache["boundary"]
