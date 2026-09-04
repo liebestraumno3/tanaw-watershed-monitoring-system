@@ -37,8 +37,8 @@
 - [ ] 🟡 `ml/detectors/random_forest/features.py` — magnitude, rate, patch compactness/size/shape
 - [ ] 🟡 `ml/detectors/random_forest/train.py` — needs dam/flood ground-truth labels first
 - [ ] 🟡 `ml/detectors/random_forest/evaluate.py` — benchmark vs Global Forest Watch, target ≥80% precision
-- [ ] 🔴 `GET /events` + `GET /events/{id}` (`events.py`) — once Hart's auth guard exists
-- [ ] 🟡 `PATCH /events/{id}` — status transitions (new → under_review → confirmed/dismissed/false_positive)
+- [x] 🔴 `GET /events` + `GET /events/{id}` (`events.py`) — once Hart's auth guard exists
+- [x] 🟡 `PATCH /events/{id}` — status transitions (new → under_review → confirmed/dismissed/false_positive)
 - [ ] 🟢 `ml/notebooks/` — exploratory only, never imported by `pipeline.py`
 
 ---
@@ -47,7 +47,7 @@
 
 *The swing role — best used to unblock whichever side is behind, and to own testing since nobody else has QA listed.*
 
-- [ ] 🔴 `GET /dam-levels` (`dam_levels.py`)
+- [x] 🔴 `GET /dam-levels` (`dam_levels.py`)
 - [ ] 🔴 `GET /flood-reports` (`flood_reports.py`)
 - [ ] 🔴 `GET /scenes` + `GET /scenes/{id}/image` (`scenes.py`) — returns signed URLs, not raw bytes (§2.3)
 - [ ] 🟡 Integration tests — every router against the API contract, pytest + httpx TestClient (§2.6)
