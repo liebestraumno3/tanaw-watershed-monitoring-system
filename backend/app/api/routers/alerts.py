@@ -7,7 +7,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user
 from app.models.models import Alert, DegradationEvent, DamLevel, User
 from app.core.enums import AlertStatus
-from app.schemas.alerts import AlertsSummaryOut
+from app.schemas.alerts import AlertsSummaryOut, SeverityBreakdown
 from app.schemas.notify import NotifyTestRequest, NotifyTestResponse
 from app.services.notify import simulate_notification
 
@@ -23,7 +23,14 @@ def get_alerts_summary(
     alert_query = db.query(Alert).filter(Alert.status != AlertStatus.ACKNOWLEDGED)
     if current_user.municipality is not None:
         alert_query = alert_query.filter(Alert.municipality == current_user.municipality)
-    active_alerts_count = alert_query.count()
+    active_alerts = alert_query.all()
+    active_alerts_count = len(active_alerts)
+
+    severity_breakdown = SeverityBreakdown(
+        normal=sum(1 for a in active_alerts if a.severity.value == 'normal'),
+        watch=sum(1 for a in active_alerts if a.severity.value == 'watch'),
+        elevated=sum(1 for a in active_alerts if a.severity.value == 'elevated'),
+    )
 
     now = datetime.utcnow()
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -60,6 +67,7 @@ def get_alerts_summary(
 
     return AlertsSummaryOut(
         active_alerts_count=active_alerts_count,
+        severity_breakdown=severity_breakdown,
         hectares_lost_this_month=hectares_lost_this_month,
         dam_levels=latest_readings,
     )

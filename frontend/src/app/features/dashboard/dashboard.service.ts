@@ -8,8 +8,15 @@ export interface DamLevelSummary {
   reading_date: string;
 }
 
+export interface SeverityBreakdown {
+  normal: number;
+  watch: number;
+  elevated: number;
+}
+
 export interface AlertsSummary {
   active_alerts_count: number;
+  severity_breakdown: SeverityBreakdown;
   hectares_lost_this_month: number;
   dam_levels: DamLevelSummary[];
 }

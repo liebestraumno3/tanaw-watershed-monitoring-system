@@ -25,6 +25,10 @@
         <p class="label">Active Alerts</p>
         <p class="value data-mono">{{ summary.active_alerts_count }}</p>
         <p class="hint" *ngIf="summary.active_alerts_count === 0">No active alerts in your area right now.</p>
+        <div class="chip-row" *ngIf="summary.active_alerts_count > 0">
+          <span class="chip chip-elevated" *ngIf="summary.severity_breakdown.elevated > 0">{{ summary.severity_breakdown.elevated }} ELEVATED</span>
+          <span class="chip chip-watch" *ngIf="summary.severity_breakdown.watch > 0">{{ summary.severity_breakdown.watch }} WATCH</span>
+        </div>
       </div>
       <div class="card">
         <p class="label">Hectares Lost This Month</p>
