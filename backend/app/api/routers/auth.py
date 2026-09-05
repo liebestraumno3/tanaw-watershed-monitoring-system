@@ -6,6 +6,7 @@ from app.models.models import User
 from app.schemas.auth import LoginRequest, LoginResponse
 from app.core.security import verify_password, create_access_token
 from app.core.rate_limit import limiter
+from app.core.audit import log_login_attempt
 
 router = APIRouter()
 
@@ -16,10 +17,13 @@ def login(request: Request, payload: LoginRequest, db: Session = Depends(get_db)
     user = db.query(User).filter(User.email == payload.email).first()
 
     if not user or not verify_password(payload.password, user.hashed_password):
+        log_login_attempt(payload.email, request.client.host, success=False)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid email or password",
         )
+
+    log_login_attempt(payload.email, request.client.host, success=True)
 
     token = create_access_token({
         "sub": str(user.id),
