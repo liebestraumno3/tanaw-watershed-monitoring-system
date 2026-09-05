@@ -119,7 +119,7 @@
 - [ ] 🟡 Header: TANAW wordmark + tagline, date/time, office + province on the right
 - [ ] 🔴 Circular "Watch/Normal/Elevated" risk badge — concentric rings, replaces plain badge text
 - [ ] 🟡 Active Alerts card — count + breakdown chips (e.g. "2 Critical, 5 Watch")
-- [ ] 🟡 Dam/Reservoir levels as horizontal progress bars (not just plain numbers) — color-coded Normal/Caution/Alert
+- [x] 🟡 Dam/Reservoir levels as horizontal progress bars (not just plain numbers) — color-coded Normal/Caution/Alert
 - [ ] 🟢 Flood Risk Index sparkline strip at the bottom (needs historical data — placeholder until real dam/NDVI history exists)
 - [ ] 🟢 Actual Leaflet map with hotspot pins (needs real lat/lng from watershed_boundary + degradation_events — currently placeholder)
 - [ ] 🟢 Legend (Alert Zone / Watch Zone / Monitor) matching pin colors
