@@ -5,6 +5,13 @@ import { DashboardService, AlertsSummary } from './dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RiskBadgeComponent, RiskLevel } from '../../shared/risk-badge/risk-badge.component';
 
+// TODO: replace with real spillway/max-capacity values per dam once available
+// from PDRRMO — this is a rough placeholder so the UI shows *something*
+// proportional, not a real reading. Never treat this % as verified data.
+const PLACEHOLDER_MAX_LEVEL_M: Record<string, number> = {
+  'Angat Dam': 220,
+};
+
 @Component({
   selector: 'app-dashboard',
   standalone: true,
@@ -29,6 +36,17 @@ export class DashboardComponent implements OnInit {
     if (this.summary.active_alerts_count >= 5) return 'elevated';
     if (this.summary.active_alerts_count >= 1) return 'watch';
     return 'normal';
+  }
+
+  damPercent(damName: string, levelM: number): number {
+    const max = PLACEHOLDER_MAX_LEVEL_M[damName] || 220;
+    return Math.min(100, Math.round((levelM / max) * 100));
+  }
+
+  damBarClass(pct: number): string {
+    if (pct >= 90) return 'bar-alert';
+    if (pct >= 70) return 'bar-caution';
+    return 'bar-normal';
   }
 
   ngOnInit(): void {

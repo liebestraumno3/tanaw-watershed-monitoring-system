@@ -30,10 +30,24 @@
         <p class="label">Hectares Lost This Month</p>
         <p class="value data-mono">{{ summary.hectares_lost_this_month }} ha</p>
       </div>
-      <div class="card" *ngFor="let dam of summary.dam_levels">
-        <p class="label">{{ dam.dam_name }}</p>
-        <p class="value data-mono">{{ dam.level_m }}m</p>
+    </div>
+
+    <div class="dam-levels" *ngIf="summary && summary.dam_levels.length > 0">
+      <p class="section-label">Dam &amp; Reservoir Levels</p>
+      <div class="dam-row" *ngFor="let dam of summary.dam_levels">
+        <div class="dam-header">
+          <span class="dam-name">{{ dam.dam_name }}</span>
+          <span class="dam-percent data-mono">{{ damPercent(dam.dam_name, dam.level_m) }}%</span>
+        </div>
+        <div class="bar-track">
+          <div
+            class="bar-fill"
+            [ngClass]="damBarClass(damPercent(dam.dam_name, dam.level_m))"
+            [style.width.%]="damPercent(dam.dam_name, dam.level_m)"
+          ></div>
+        </div>
       </div>
+      <p class="hint">% is a placeholder estimate pending real capacity data — not verified against PDRRMO's actual spillway levels.</p>
     </div>
   </main>
 </div>
