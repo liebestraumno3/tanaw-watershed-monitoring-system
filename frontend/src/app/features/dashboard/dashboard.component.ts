@@ -3,11 +3,12 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { DashboardService, AlertsSummary } from './dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
+import { RiskBadgeComponent, RiskLevel } from '../../shared/risk-badge/risk-badge.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, RouterLink, RiskBadgeComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -22,6 +23,13 @@ export class DashboardComponent implements OnInit {
     private authService: AuthService,
     private router: Router
   ) {}
+
+  get riskLevel(): RiskLevel {
+    if (!this.summary) return 'normal';
+    if (this.summary.active_alerts_count >= 5) return 'elevated';
+    if (this.summary.active_alerts_count >= 1) return 'watch';
+    return 'normal';
+  }
 
   ngOnInit(): void {
     this.officeLabel = this.authService.getOfficeLabel();

@@ -1,6 +1,7 @@
 <div class="dashboard">
   <header class="app-header">
     <div class="brand">
+      <div class="logo-placeholder">LOGO</div>
       <span class="brand-mark"></span>
       TANAW
     </div>
@@ -14,6 +15,10 @@
   <main>
     <p *ngIf="isLoading" class="status-text">Loading your dashboard…</p>
     <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+
+    <div class="badge-row" *ngIf="summary">
+      <app-risk-badge [level]="riskLevel"></app-risk-badge>
+    </div>
 
     <div class="cards" *ngIf="summary">
       <div class="card">

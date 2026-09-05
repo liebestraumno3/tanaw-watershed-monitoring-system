@@ -45,4 +45,28 @@ export class AuthService {
   isLoggedIn(): boolean {
     return !!this.getToken();
   }
+
+  getOfficeLabel(): string {
+    const office = localStorage.getItem('office');
+    const municipality = localStorage.getItem('municipality');
+
+    const officeNames: Record<string, string> = {
+      pdrrmo: 'PDRRMO',
+      drrmo: 'DRRMO',
+      denr: 'DENR',
+    };
+
+    const officeLabel = office ? (officeNames[office] || office.toUpperCase()) : '';
+
+    if (municipality) {
+      const muniNames: Record<string, string> = {
+        norzagaray: 'Norzagaray',
+        drt: 'Doña Remedios Trinidad',
+        san_jose_del_monte: 'San Jose del Monte',
+      };
+      return `${officeLabel} — ${muniNames[municipality] || municipality}`;
+    }
+
+    return `${officeLabel} — Province-wide`;
+  }
 }

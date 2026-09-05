@@ -49,3 +49,9 @@ main {
   padding-right: var(--space-3);
   border-right: 1px solid rgba(255,255,255,0.2);
 }
+
+.badge-row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--space-8);
+}
