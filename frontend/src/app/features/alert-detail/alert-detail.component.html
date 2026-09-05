@@ -1,87 +1,46 @@
-<div class="detail-page">
-  <header class="app-header">
-    <div class="brand">
-      <div class="logo-placeholder">LOGO</div>
-      <span class="brand-mark"></span>
-      TANAW
-    </div>
-    <div class="header-meta">
+<div class="page-layout">
+  <app-sidebar [userInitials]="userInitials"></app-sidebar>
+  <div class="page-content detail-page">
+    <app-header [officeLabel]="officeLabel">
       <a routerLink="/alerts">← Back to Alerts</a>
-    </div>
-  </header>
+    </app-header>
 
-  <main>
-    <p *ngIf="isLoading" class="status-text">Loading…</p>
-    <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+    <main>
+      <p *ngIf="isLoading" class="status-text">Loading…</p>
+      <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
 
-    <div *ngIf="event" class="content">
-      <div class="title-row">
-        <h1>Event #{{ event.id }}</h1>
-        <span class="badge">{{ event.status }}</span>
+      <div *ngIf="event" class="content">
+        <div class="title-row">
+          <h1>Event #{{ event.id }}</h1>
+          <span class="badge">{{ event.status }}</span>
+        </div>
+
+        <div class="stats-grid">
+          <div class="stat"><p class="label">Hectares Lost</p><p class="value data-mono">{{ event.hectares_lost }} ha</p></div>
+          <div class="stat"><p class="label">NDVI Change</p><p class="value data-mono">{{ event.ndvi_delta }}</p></div>
+          <div class="stat"><p class="label">Detector</p><p class="value">{{ event.detector_layer }}</p></div>
+          <div class="stat"><p class="label">Confidence</p><p class="value data-mono">{{ (event.confidence_score * 100).toFixed(0) }}%</p></div>
+        </div>
+
+        <section class="correlation-panel" *ngIf="event.alerts.length > 0">
+          <h2>Co-occurring Signals</h2>
+          <p class="disclaimer">These signals occurred within the same time window. This indicates <strong>co-occurrence, not confirmed causation.</strong></p>
+          <div class="signal-row" *ngFor="let alert of event.alerts">
+            <p><strong>Municipality:</strong> {{ alert.municipality }}</p>
+            <p><strong>Severity:</strong> <span class="badge">{{ alert.severity }}</span></p>
+            <p *ngIf="alert.correlated_dam_ids.length > 0"><strong>Dam level drops observed:</strong> <span class="data-mono">{{ alert.correlated_dam_ids.length }}</span> reading(s)</p>
+            <p *ngIf="alert.correlated_flood_ids.length > 0"><strong>Flood reports in window:</strong> <span class="data-mono">{{ alert.correlated_flood_ids.length }}</span> report(s)</p>
+            <p *ngIf="!hasCorrelations()" class="none">No dam or flood co-occurrence detected in this window.</p>
+          </div>
+        </section>
+
+        <section class="actions">
+          <h2>Review</h2>
+          <button (click)="updateStatus('under_review')" [disabled]="isUpdating || event.status !== 'new'">Mark Under Review</button>
+          <button (click)="updateStatus('confirmed')" [disabled]="isUpdating || event.status !== 'under_review'" class="confirm">Confirm</button>
+          <button (click)="updateStatus('dismissed')" [disabled]="isUpdating || event.status === 'confirmed' || event.status === 'dismissed'" class="dismiss">Dismiss</button>
+        </section>
       </div>
-
-      <div class="stats-grid">
-        <div class="stat">
-          <p class="label">Hectares Lost</p>
-          <p class="value data-mono">{{ event.hectares_lost }} ha</p>
-        </div>
-        <div class="stat">
-          <p class="label">NDVI Change</p>
-          <p class="value data-mono">{{ event.ndvi_delta }}</p>
-        </div>
-        <div class="stat">
-          <p class="label">Detector</p>
-          <p class="value">{{ event.detector_layer }}</p>
-        </div>
-        <div class="stat">
-          <p class="label">Confidence</p>
-          <p class="value data-mono">{{ (event.confidence_score * 100).toFixed(0) }}%</p>
-        </div>
-      </div>
-
-      <section class="correlation-panel" *ngIf="event.alerts.length > 0">
-        <h2>Co-occurring Signals</h2>
-        <p class="disclaimer">
-          These signals occurred within the same time window. This indicates
-          <strong>co-occurrence, not confirmed causation.</strong>
-        </p>
-
-        <div class="signal-row" *ngFor="let alert of event.alerts">
-          <p><strong>Municipality:</strong> {{ alert.municipality }}</p>
-          <p><strong>Severity:</strong> <span class="badge">{{ alert.severity }}</span></p>
-          <p *ngIf="alert.correlated_dam_ids.length > 0">
-            <strong>Dam level drops observed:</strong> <span class="data-mono">{{ alert.correlated_dam_ids.length }}</span> reading(s)
-          </p>
-          <p *ngIf="alert.correlated_flood_ids.length > 0">
-            <strong>Flood reports in window:</strong> <span class="data-mono">{{ alert.correlated_flood_ids.length }}</span> report(s)
-          </p>
-          <p *ngIf="!hasCorrelations()" class="none">No dam or flood co-occurrence detected in this window.</p>
-        </div>
-      </section>
-
-      <section class="actions">
-        <h2>Review</h2>
-        <button
-          (click)="updateStatus('under_review')"
-          [disabled]="isUpdating || event.status !== 'new'"
-        >
-          Mark Under Review
-        </button>
-        <button
-          (click)="updateStatus('confirmed')"
-          [disabled]="isUpdating || event.status !== 'under_review'"
-          class="confirm"
-        >
-          Confirm
-        </button>
-        <button
-          (click)="updateStatus('dismissed')"
-          [disabled]="isUpdating || event.status === 'confirmed' || event.status === 'dismissed'"
-          class="dismiss"
-        >
-          Dismiss
-        </button>
-      </section>
-    </div>
-  </main>
+    </main>
+  </div>
 </div>

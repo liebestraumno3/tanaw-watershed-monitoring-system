@@ -1,0 +1,21 @@
+<div class="sparkline-panel">
+  <div class="chart-area">
+    <p class="section-label">{{ title }}</p>
+    <p class="current-value data-mono">{{ values[values.length - 1] }}</p>
+    <p class="trend-note">90-day trend</p>
+
+    <svg viewBox="0 0 800 60" preserveAspectRatio="none" class="chart">
+      <polyline [attr.points]="pathD" fill="none" stroke="var(--color-canopy)" stroke-width="2" />
+    </svg>
+
+    <div class="x-labels">
+      <span *ngFor="let label of labels">{{ label }}</span>
+    </div>
+  </div>
+
+  <div class="peak-box">
+    <p class="label">PEAK</p>
+    <p class="value data-mono">{{ peakValue }}</p>
+    <p class="peak-label">{{ peakLabel }}</p>
+  </div>
+</div>

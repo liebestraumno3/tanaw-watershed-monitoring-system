@@ -1,0 +1,15 @@
+<header class="app-header">
+  <div class="brand">
+    <div class="logo-placeholder">LOGO</div>
+    <span class="brand-mark"></span>
+    <div class="brand-text">
+      <span class="wordmark">TANAW</span>
+      <span class="tagline">WATERSHED MONITORING SYSTEM</span>
+    </div>
+  </div>
+  <div class="header-meta">
+    <span class="datetime">{{ now | date: 'dd MMM y' }} · {{ now | date: 'HH:mm' }}</span>
+    <span class="office-label">{{ officeLabel }}</span>
+    <ng-content></ng-content>
+  </div>
+</header>

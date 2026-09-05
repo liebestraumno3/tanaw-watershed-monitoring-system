@@ -117,3 +117,27 @@ h1, h2, h3 {
   color: rgba(255, 255, 255, 0.5);
   flex-shrink: 0;
 }
+
+.logo-placeholder {
+  width: 28px;
+  height: 28px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.4);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.55rem;
+  font-family: var(--font-body);
+  color: rgba(255, 255, 255, 0.5);
+  flex-shrink: 0;
+}
+
+.page-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.page-content {
+  flex: 1;
+  min-width: 0;
+}

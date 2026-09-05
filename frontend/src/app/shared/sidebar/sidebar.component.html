@@ -1,0 +1,20 @@
+<nav class="sidebar">
+  <a routerLink="/dashboard" routerLinkActive="active" class="icon-link" title="Dashboard">
+    <span class="icon">▦</span>
+  </a>
+  <a routerLink="/alerts" routerLinkActive="active" class="icon-link" title="Alerts">
+    <span class="icon">🔔</span>
+  </a>
+  <a class="icon-link disabled" title="Layers (coming soon)">
+    <span class="icon">⛯</span>
+  </a>
+  <a class="icon-link disabled" title="Info (coming soon)">
+    <span class="icon">ⓘ</span>
+  </a>
+
+  <div class="spacer"></div>
+
+  <div class="user-avatar" *ngIf="userInitials" [title]="userInitials">
+    {{ userInitials }}
+  </div>
+</nav>
