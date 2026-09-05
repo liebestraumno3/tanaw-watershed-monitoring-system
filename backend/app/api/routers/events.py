@@ -64,6 +64,20 @@ def update_event_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    # Only province-wide offices (PDRRMO/DENR) or an explicit admin role
+    # may officially confirm/dismiss an event. Municipal DRRMO users can
+    # view and flag for review, but not make the final call — matches
+    # the real chain of authority this system is modeling.
+    is_authorized = (
+        current_user.municipality is None  # province-wide office
+        or current_user.role == "admin"
+    )
+    if not is_authorized:
+        raise HTTPException(
+            status_code=403,
+            detail="Only PDRRMO/DENR or an admin user can update event status.",
+        )
+
     event = db.query(DegradationEvent).filter(DegradationEvent.id == event_id).first()
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
