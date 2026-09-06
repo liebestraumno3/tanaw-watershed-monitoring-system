@@ -22,7 +22,7 @@
 - [ ] 🔴 DevOps: add all 5 teammates as GitHub collaborators
 - [ ] 🟡 Own `ml/pipeline.py` orchestration once Joevan's individual ML pieces exist
 - [ ] 🟡 Scheduling setup — GitHub Actions scheduled workflow or APScheduler (§2.5)
-- [ ] 🟢 Seed script with realistic demo data before defense day
+- [x] 🟢 Seed script with realistic demo data before defense day
 
 ---
 
