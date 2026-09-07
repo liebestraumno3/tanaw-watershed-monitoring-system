@@ -81,7 +81,7 @@
 ## Morelos, Robbie — Frontend, UI/UX
 
 - [x] 🔴 Screen 6 — Alerts List, filter bar (municipality/status/date), consuming `GET /events`
-- [ ] 🔴 Screen 5 — Alert Detail: event info + dam/flood cross-reference panel (label it "co-occurrence," not causation)
+- [x] 🔴 Screen 5 — Alert Detail: event info + dam/flood cross-reference panel (label it "co-occurrence," not causation)
 - [ ] 🟡 Screen 4 — Timeline Scrubber, NDVI + dam-level series, flood tick marks — must visually flag data gaps, never fake a flat line
 - [x] 🟢 Screen 7 — Notification Preview (email mockup, always labeled "simulation only"; SMS shown as disabled/Coming Soon — future work per thesis Ch. 5)
 
@@ -115,11 +115,11 @@
 
 *Reference: figma mock in `docs/` (add the exported PNG here) — matches Cheatsheet §Screen 2 exactly: risk badge = concentric rings, left 60% map, right 40% cards, bottom mini timeline strip. Current implementation is a rough functional placeholder — rebuild in these chunks, not all at once:*
 
-- [ ] 🟡 Icon sidebar rail (left edge — dashboard/notifications/layers/info icons)
-- [ ] 🟡 Header: TANAW wordmark + tagline, date/time, office + province on the right
-- [ ] 🔴 Circular "Watch/Normal/Elevated" risk badge — concentric rings, replaces plain badge text
+- [x] 🟡 Icon sidebar rail (left edge — dashboard/notifications/layers/info icons)
+- [x] 🟡 Header: TANAW wordmark + tagline, date/time, office + province on the right
+- [x] 🔴 Circular "Watch/Normal/Elevated" risk badge — concentric rings, replaces plain badge text
 - [x] 🟡 Active Alerts card — count + breakdown chips (e.g. "2 Critical, 5 Watch")
 - [x] 🟡 Dam/Reservoir levels as horizontal progress bars (not just plain numbers) — color-coded Normal/Caution/Alert
-- [ ] 🟢 Flood Risk Index sparkline strip at the bottom (needs historical data — placeholder until real dam/NDVI history exists)
+- [x] 🟢 Flood Risk Index sparkline strip at the bottom (needs historical data — placeholder until real dam/NDVI history exists)
 - [ ] 🟢 Actual Leaflet map with hotspot pins (needs real lat/lng from watershed_boundary + degradation_events — currently placeholder)
 - [x] 🟢 Legend (Alert Zone / Watch Zone / Monitor) matching pin colors
