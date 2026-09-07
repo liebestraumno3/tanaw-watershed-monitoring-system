@@ -1,0 +1,42 @@
+<div class="page-layout">
+  <app-sidebar [userInitials]="userInitials"></app-sidebar>
+  <div class="page-content notify-page">
+    <app-header [officeLabel]="officeLabel">
+      <a [routerLink]="['/alerts', alertId]">← Back to Alert</a>
+    </app-header>
+
+    <main>
+      <h1>Notification Preview — Alert #{{ alertId }}</h1>
+      <p class="warning-banner">
+        ⚠ This is a <strong>simulation only</strong>. No real email will be sent to any recipient.
+      </p>
+
+      <div class="channel-tabs">
+        <button [class.active]="selectedChannel === 'email'" (click)="selectChannel('email')">Email</button>
+        <button class="disabled-tab" title="SMS integration planned as future work (Ch. 5) — not in current scope">
+          SMS <span class="soon-badge">Coming Soon</span>
+        </button>
+      </div>
+
+      <div class="preview-card" *ngIf="selectedChannel === 'email'">
+        <p class="preview-label">Email Preview</p>
+        <div class="email-mock">
+          <p class="email-subject">{{ emailSubject }}</p>
+          <p class="email-body">{{ emailPreview }}</p>
+        </div>
+      </div>
+
+      <button class="send-btn" (click)="sendTest()" [disabled]="isSending">
+        {{ isSending ? 'Sending…' : 'Send Test Email' }}
+      </button>
+
+      <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+
+      <div class="result-box" *ngIf="result">
+        <p class="result-title">✅ Simulation Sent</p>
+        <p>{{ result.message }}</p>
+        <p class="result-meta data-mono">notified_at: {{ result.notified_at }}</p>
+      </div>
+    </main>
+  </div>
+</div>

@@ -86,3 +86,10 @@ main {
 }
 
 .error { color: var(--color-alert-terracotta); }
+
+.preview-link {
+  display: inline-block;
+  margin-bottom: var(--space-3);
+  color: var(--color-moss);
+  font-size: 0.9rem;
+}

@@ -36,6 +36,7 @@
 
         <section class="actions">
           <h2>Review</h2>
+          <a [routerLink]="['/alerts', event.id, 'notify']" class="preview-link">Preview Notification →</a><br><br>
           <button (click)="updateStatus('under_review')" [disabled]="isUpdating || event.status !== 'new'">Mark Under Review</button>
           <button (click)="updateStatus('confirmed')" [disabled]="isUpdating || event.status !== 'under_review'" class="confirm">Confirm</button>
           <button (click)="updateStatus('dismissed')" [disabled]="isUpdating || event.status === 'confirmed' || event.status === 'dismissed'" class="dismiss">Dismiss</button>

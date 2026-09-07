@@ -17,7 +17,7 @@ A five-stage pipeline, satellite scene → dashboard alert:
 1. **Ingest** — pulls Sentinel-2 (primary) / Landsat (fallback) imagery via Google Earth Engine, cloud-masks it, computes NDVI
 2. **Detect** — a two-layer pipeline: a rule-based threshold detector + a Random Forest classifier trained to tell sharp clearing events apart from normal seasonal vegetation change
 3. **Correlate** — cross-references flagged events against PDRRMO-reported dam levels and flood incident reports (co-occurrence, not claimed causation)
-4. **Deliver** — role-scoped web dashboard (PDRRMO province-wide, municipal DRRMO scoped to their own area, DENR) plus a public read-only transparency page, with a simulated SMS/email alert flow
+4. **Deliver** — role-scoped web dashboard (PDRRMO province-wide, municipal DRRMO scoped to their own area, DENR) plus a public read-only transparency page, with a simulated email alert flow (SMS planned as future work, per Ch. 5 — not built due to gateway cost)
 
 Validated against Global Forest Watch's published forest-loss data as a precision/recall benchmark.
 
