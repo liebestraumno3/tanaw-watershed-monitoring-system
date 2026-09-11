@@ -1,12 +1,17 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
-from typing import Optional
+from typing import Optional, List
 
 from app.db.session import get_db
 from app.core.deps import get_current_user
-from app.models.models import DegradationEvent, Alert, User
-from app.core.enums import Municipality, EventStatus
-from app.schemas.events import EventListItem, EventDetail, EventStatusUpdate
+from app.core.authorization import require_event_access, require_reviewer
+from app.models.models import DegradationEvent, Alert, User, DamLevel, FloodReport
+from app.core.enums import Municipality, EventStatus, DetectorLayer
+from app.schemas.events import (
+    EventListItem, EventDetail, EventStatusUpdate,
+    DamCorrelationItem, FloodCorrelationItem,
+)
+from geoalchemy2.shape import to_shape
 
 router = APIRouter()
 
@@ -19,25 +24,131 @@ VALID_TRANSITIONS = {
 }
 
 
+def _mun_value(value) -> Optional[str]:
+    if value is None:
+        return None
+    return value.value if hasattr(value, "value") else str(value)
+
+
+def _event_response(event: DegradationEvent) -> EventDetail:
+    from shapely.geometry import mapping
+
+    return EventDetail(
+        id=event.id,
+        scene_id=event.scene_id,
+        geometry=mapping(to_shape(event.geometry)),
+        hectares_lost=event.hectares_lost,
+        ndvi_delta=event.ndvi_delta,
+        detector_layer=event.detector_layer.value if hasattr(event.detector_layer, "value") else str(event.detector_layer),
+        confidence_score=event.confidence_score,
+        status=event.status.value if hasattr(event.status, "value") else str(event.status),
+        reviewed=bool(event.reviewed),
+        alerts=event.alerts or [],
+        dam_correlations=[],
+        flood_correlations=[],
+    )
+
+
+def _event_list_item(event: DegradationEvent) -> EventListItem:
+    from shapely.geometry import mapping
+
+    return EventListItem(
+        id=event.id,
+        scene_id=event.scene_id,
+        geometry=mapping(to_shape(event.geometry)),
+        hectares_lost=event.hectares_lost,
+        ndvi_delta=event.ndvi_delta,
+        detector_layer=event.detector_layer.value if hasattr(event.detector_layer, "value") else str(event.detector_layer),
+        confidence_score=event.confidence_score,
+        status=event.status.value if hasattr(event.status, "value") else str(event.status),
+        reviewed=bool(event.reviewed),
+    )
+
+
+def _build_co_occurrence_rows(
+    db: Session, event: DegradationEvent,
+) -> tuple[List[DamCorrelationItem], List[FloodCorrelationItem]]:
+    dam_rows: List[DamCorrelationItem] = []
+    flood_rows: List[FloodCorrelationItem] = []
+
+    alerts = event.alerts or []
+    dam_ids: List[int] = []
+    flood_ids: List[int] = []
+    for a in alerts:
+        dam_ids.extend(a.correlated_dam_ids or [])
+        flood_ids.extend(a.correlated_flood_ids or [])
+
+    unique_dam_ids = list({i for i in dam_ids if isinstance(i, int)})
+    unique_flood_ids = list({i for i in flood_ids if isinstance(i, int)})
+
+    if unique_dam_ids:
+        dams = db.query(DamLevel).filter(DamLevel.id.in_(unique_dam_ids)).all()
+        dam_by_id = {d.id: d for d in dams}
+        for did in unique_dam_ids:
+            d = dam_by_id.get(did)
+            if d is None:
+                continue
+            dam_rows.append(DamCorrelationItem(
+                label="co-occurrence",
+                dam_reading_id=d.id,
+                dam_name=d.dam_name,
+                level_m=d.level_m,
+                reading_date=d.reading_date,
+                source_url=d.source_url,
+            ))
+
+    if unique_flood_ids:
+        floods = db.query(FloodReport).filter(FloodReport.id.in_(unique_flood_ids)).all()
+        flood_by_id = {f.id: f for f in floods}
+        for fid in unique_flood_ids:
+            f = flood_by_id.get(fid)
+            if f is None:
+                continue
+            flood_rows.append(FloodCorrelationItem(
+                label="co-occurrence",
+                flood_report_id=f.id,
+                municipality=_mun_value(f.municipality),
+                barangay=f.barangay,
+                report_date=f.report_date,
+                flood_depth_ft=f.flood_depth_ft,
+                source_url=f.source_url,
+            ))
+
+    return dam_rows, flood_rows
+
+
 @router.get("", response_model=list[EventListItem])
 def list_events(
     municipality: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    detector_layer: Optional[str] = Query(None),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     query = db.query(DegradationEvent).join(Alert, Alert.event_id == DegradationEvent.id, isouter=True)
 
-    # scope to user's municipality unless province-wide
     if current_user.municipality is not None:
         query = query.filter(Alert.municipality == current_user.municipality)
     elif municipality:
         query = query.filter(Alert.municipality == municipality)
 
     if status:
-        query = query.filter(DegradationEvent.status == status)
+        try:
+            query = query.filter(DegradationEvent.status == EventStatus(status))
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"Invalid status filter: {status}")
 
-    return query.distinct().all()
+    if detector_layer:
+        try:
+            query = query.filter(DegradationEvent.detector_layer == DetectorLayer(detector_layer))
+        except ValueError:
+            valid = [e.value for e in DetectorLayer]
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid detector_layer: {detector_layer}. Allowed: {valid}",
+            )
+
+    return [_event_list_item(event) for event in query.distinct().all()]
 
 
 @router.get("/{event_id}", response_model=EventDetail)
@@ -54,7 +165,14 @@ def get_event(
     )
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
-    return event
+    require_event_access(current_user, event)
+
+    dam_corr, flood_corr = _build_co_occurrence_rows(db, event)
+
+    response = _event_response(event)
+    response.dam_correlations = dam_corr
+    response.flood_correlations = flood_corr
+    return response
 
 
 @router.patch("/{event_id}", response_model=EventDetail)
@@ -64,37 +182,41 @@ def update_event_status(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    # Only province-wide offices (PDRRMO/DENR) or an explicit admin role
-    # may officially confirm/dismiss an event. Municipal DRRMO users can
-    # view and flag for review, but not make the final call — matches
-    # the real chain of authority this system is modeling.
-    is_authorized = (
-        current_user.municipality is None  # province-wide office
-        or current_user.role == "admin"
-    )
-    if not is_authorized:
-        raise HTTPException(
-            status_code=403,
-            detail="Only PDRRMO/DENR or an admin user can update event status.",
-        )
-
     event = db.query(DegradationEvent).filter(DegradationEvent.id == event_id).first()
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
+    require_reviewer(current_user)
+    event.alerts = db.query(Alert).filter(Alert.event_id == event.id).all()
+    require_event_access(current_user, event)
 
-    try:
-        new_status = EventStatus(payload.status)
-    except ValueError:
-        raise HTTPException(status_code=422, detail=f"Invalid status: {payload.status}")
-
-    allowed = VALID_TRANSITIONS.get(event.status, set())
-    if new_status not in allowed:
+    if payload.status is None and payload.reviewed is None:
         raise HTTPException(
-            status_code=400,
-            detail=f"Cannot transition from {event.status.value} to {new_status.value}",
+            status_code=422,
+            detail="Either 'status' or 'reviewed' (or both) must be provided",
         )
 
-    event.status = new_status
+    if payload.status is not None:
+        try:
+            new_status = EventStatus(payload.status)
+        except ValueError:
+            raise HTTPException(status_code=422, detail=f"Invalid status: {payload.status}")
+
+        allowed = VALID_TRANSITIONS.get(event.status, set())
+        if new_status not in allowed:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Cannot transition from {event.status.value} to {new_status.value}",
+            )
+        event.status = new_status
+
+    if payload.reviewed is not None:
+        event.reviewed = bool(payload.reviewed)
+
     db.commit()
     db.refresh(event)
-    return event
+
+    dam_corr, flood_corr = _build_co_occurrence_rows(db, event)
+    response = _event_response(event)
+    response.dam_correlations = dam_corr
+    response.flood_correlations = flood_corr
+    return response

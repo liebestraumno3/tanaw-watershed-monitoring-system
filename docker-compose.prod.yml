@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+    volumes:
+      - tanaw-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - backend/.env
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ENABLE_MOCK_ML: "false"
+      RASTER_STORAGE_ROOT: /var/lib/tanaw/rasters
+      GEE_SERVICE_ACCOUNT_JSON_PATH: /run/secrets/gee-key.json
+    volumes:
+      - tanaw-raster-data:/var/lib/tanaw/rasters
+      - ${GEE_SERVICE_ACCOUNT_JSON_PATH:?GEE_SERVICE_ACCOUNT_JSON_PATH is required}:/run/secrets/gee-key.json:ro
+    ports:
+      - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    command: ["/app/entrypoint.sh"]
+
+volumes:
+  tanaw-db-data:
+  tanaw-raster-data:

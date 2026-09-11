@@ -1,41 +1,50 @@
-<div class="page-layout">
-  <app-sidebar [userInitials]="userInitials"></app-sidebar>
-  <div class="page-content alerts-page">
-    <app-header [officeLabel]="officeLabel">
+<div class="alerts-page">
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo-placeholder">LOGO</div>
+      <span class="brand-mark"></span>
+      TANAW
+    </div>
+    <div class="header-meta">
       <a routerLink="/dashboard">Dashboard</a>
-    </app-header>
+    </div>
+  </header>
 
-    <main>
-      <h1>Alerts</h1>
+  <main>
+    <h1>Alerts</h1>
 
-      <div class="filters">
-        <button (click)="onFilterChange('')" [class.active]="statusFilter === ''">All</button>
-        <button (click)="onFilterChange('new')" [class.active]="statusFilter === 'new'">New</button>
-        <button (click)="onFilterChange('under_review')" [class.active]="statusFilter === 'under_review'">Under Review</button>
-        <button (click)="onFilterChange('confirmed')" [class.active]="statusFilter === 'confirmed'">Confirmed</button>
-      </div>
+    <div class="filters">
+      <button (click)="onFilterChange('')" [class.active]="statusFilter === ''">All</button>
+      <button (click)="onFilterChange('new')" [class.active]="statusFilter === 'new'">New</button>
+      <button (click)="onFilterChange('under_review')" [class.active]="statusFilter === 'under_review'">Under Review</button>
+      <button (click)="onFilterChange('confirmed')" [class.active]="statusFilter === 'confirmed'">Confirmed</button>
+    </div>
 
-      <p *ngIf="isLoading" class="status-text">Loading…</p>
-      <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
-      <p *ngIf="!isLoading && events.length === 0 && !errorMessage" class="status-text">No alerts found.</p>
+    <p *ngIf="isLoading" class="status-text">Loading…</p>
+    <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+    <p *ngIf="!isLoading && events.length === 0 && !errorMessage" class="status-text">No alerts found.</p>
 
-      <table *ngIf="!isLoading && events.length > 0">
-        <thead>
-          <tr>
-            <th>ID</th><th>Hectares Lost</th><th>NDVI Δ</th><th>Detector</th><th>Confidence</th><th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr *ngFor="let event of events" [routerLink]="['/alerts', event.id]" class="clickable-row">
-            <td class="data-mono">#{{ event.id }}</td>
-            <td class="data-mono">{{ event.hectares_lost }} ha</td>
-            <td class="data-mono">{{ event.ndvi_delta }}</td>
-            <td>{{ event.detector_layer }}</td>
-            <td class="data-mono">{{ (event.confidence_score * 100).toFixed(0) }}%</td>
-            <td><span class="badge" [ngClass]="severityClass(event.status)">{{ event.status }}</span></td>
-          </tr>
-        </tbody>
-      </table>
-    </main>
-  </div>
+    <table *ngIf="!isLoading && events.length > 0">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Hectares Lost</th>
+          <th>NDVI Δ</th>
+          <th>Detector</th>
+          <th>Confidence</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let event of events" [routerLink]="['/alerts', event.id]" class="clickable-row">
+          <td class="data-mono">#{{ event.id }}</td>
+          <td class="data-mono">{{ event.hectares_lost }} ha</td>
+          <td class="data-mono">{{ event.ndvi_delta }}</td>
+          <td>{{ event.detector_layer }}</td>
+          <td class="data-mono">{{ (event.confidence_score * 100).toFixed(0) }}%</td>
+          <td><span class="badge" [ngClass]="severityClass(event.status)">{{ event.status }}</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
 </div>

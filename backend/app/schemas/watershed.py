@@ -1,9 +1,10 @@
 from pydantic import BaseModel
-from typing import List
+from typing import Any, List
 
 
 class WatershedBoundaryOut(BaseModel):
     id: int
+    geometry: dict[str, Any]
     proclamation_ref: str
     municipality: List[str]
 

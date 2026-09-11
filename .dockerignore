@@ -1,0 +1,10 @@
+.git
+.gitignore
+.env
+.env.*
+backend/.env
+backend/gee-key.json
+**/__pycache__/
+**/.pytest_cache/
+ml/data/raw/
+frontend/node_modules/

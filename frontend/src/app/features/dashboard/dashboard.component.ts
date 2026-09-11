@@ -4,10 +4,10 @@ import { Router, RouterLink } from '@angular/router';
 import { DashboardService, AlertsSummary } from './dashboard.service';
 import { AuthService } from '../../core/services/auth.service';
 import { RiskBadgeComponent, RiskLevel } from '../../shared/risk-badge/risk-badge.component';
-import { SidebarComponent } from '../../shared/sidebar/sidebar.component';
-import { AppHeaderComponent } from '../../shared/app-header/app-header.component';
-import { SparklineComponent } from '../../shared/sparkline/sparkline.component';
 
+// TODO: replace with real spillway/max-capacity values per dam once available
+// from PDRRMO — this is a rough placeholder so the UI shows *something*
+// proportional, not a real reading. Never treat this % as verified data.
 const PLACEHOLDER_MAX_LEVEL_M: Record<string, number> = {
   'Angat Dam': 220,
 };
@@ -15,7 +15,7 @@ const PLACEHOLDER_MAX_LEVEL_M: Record<string, number> = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, RouterLink, RiskBadgeComponent, SidebarComponent, AppHeaderComponent, SparklineComponent],
+  imports: [CommonModule, RouterLink, RiskBadgeComponent],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
@@ -24,10 +24,6 @@ export class DashboardComponent implements OnInit {
   isLoading = true;
   errorMessage = '';
   officeLabel = '';
-  userInitials = '';
-
-  floodRiskTrend = [42, 45, 40, 48, 55, 52, 58, 61, 59, 63, 67, 60];
-  floodRiskLabels = ['', '', '', 'JUN', '', '', 'JUL', '', '', 'AUG', '', ''];
 
   constructor(
     private dashboardService: DashboardService,
@@ -55,7 +51,6 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.officeLabel = this.authService.getOfficeLabel();
-    this.userInitials = this.officeLabel.slice(0, 2).toUpperCase();
     this.dashboardService.getSummary().subscribe({
       next: (data) => {
         this.summary = data;
@@ -69,9 +64,7 @@ export class DashboardComponent implements OnInit {
   }
 
   logout(): void {
-    if (confirm('Are you sure you want to log out?')) {
-      this.authService.logout();
-      this.router.navigate(['/login']);
-    }
+    this.authService.logout();
+    this.router.navigate(['/login']);
   }
 }

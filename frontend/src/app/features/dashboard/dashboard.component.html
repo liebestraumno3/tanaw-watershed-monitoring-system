@@ -1,74 +1,57 @@
-<div class="page-layout">
-  <app-sidebar [userInitials]="userInitials"></app-sidebar>
-  <div class="page-content dashboard">
-    <app-header [officeLabel]="officeLabel">
+<div class="dashboard">
+  <header class="app-header">
+    <div class="brand">
+      <div class="logo-placeholder">LOGO</div>
+      <span class="brand-mark"></span>
+      TANAW
+    </div>
+    <div class="header-meta">
+      <span class="office-label">{{ officeLabel }}</span>
       <a routerLink="/alerts">View Alerts</a>
       <button (click)="logout()">Log out</button>
-    </app-header>
+    </div>
+  </header>
 
-    <main>
-      <p *ngIf="isLoading" class="status-text">Loading your dashboard…</p>
-      <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+  <main>
+    <p *ngIf="isLoading" class="status-text">Loading your dashboard…</p>
+    <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
 
-      <div class="main-grid" *ngIf="summary">
-        <div class="map-column">
-          <div class="map-placeholder">
-            <p class="map-title">Cagayan / Angat Watershed — Region III</p>
-            <p class="map-note">Live satellite map pending Leaflet + GEE integration<br>(see ML pipeline milestone)</p>
-            <div class="legend">
-              <span><i class="dot dot-elevated"></i> Alert Zone</span>
-              <span><i class="dot dot-watch"></i> Watch Zone</span>
-              <span><i class="dot dot-normal"></i> Monitor</span>
-            </div>
-          </div>
-        </div>
+    <div class="badge-row" *ngIf="summary">
+      <app-risk-badge [level]="riskLevel"></app-risk-badge>
+    </div>
 
-        <div class="stats-column">
-          <div class="badge-row">
-            <app-risk-badge [level]="riskLevel"></app-risk-badge>
-          </div>
-
-          <div class="card">
-            <p class="label">Active Alerts</p>
-            <p class="value data-mono">{{ summary.active_alerts_count }}</p>
-            <p class="hint" *ngIf="summary.active_alerts_count === 0">No active alerts in your area right now.</p>
-            <div class="chip-row" *ngIf="summary.active_alerts_count > 0">
-              <span class="chip chip-elevated" *ngIf="summary.severity_breakdown.elevated > 0">{{ summary.severity_breakdown.elevated }} ELEVATED</span>
-              <span class="chip chip-watch" *ngIf="summary.severity_breakdown.watch > 0">{{ summary.severity_breakdown.watch }} WATCH</span>
-            </div>
-          </div>
-
-          <div class="card">
-            <p class="label">Hectares Lost This Month</p>
-            <p class="value data-mono">{{ summary.hectares_lost_this_month }} ha</p>
-          </div>
-
-          <div class="card dam-card" *ngIf="summary.dam_levels.length > 0">
-            <p class="section-label">Dam &amp; Reservoir Levels</p>
-            <div class="dam-row" *ngFor="let dam of summary.dam_levels">
-              <div class="dam-header">
-                <span class="dam-name">{{ dam.dam_name }}</span>
-                <span class="dam-percent data-mono">{{ damPercent(dam.dam_name, dam.level_m) }}%</span>
-              </div>
-              <div class="bar-track">
-                <div
-                  class="bar-fill"
-                  [ngClass]="damBarClass(damPercent(dam.dam_name, dam.level_m))"
-                  [style.width.%]="damPercent(dam.dam_name, dam.level_m)"
-                ></div>
-              </div>
-            </div>
-            <p class="hint">% is a placeholder estimate pending real capacity data.</p>
-          </div>
+    <div class="cards" *ngIf="summary">
+      <div class="card">
+        <p class="label">Active Alerts</p>
+        <p class="value data-mono">{{ summary.active_alerts_count }}</p>
+        <p class="hint" *ngIf="summary.active_alerts_count === 0">No active alerts in your area right now.</p>
+        <div class="chip-row" *ngIf="summary.active_alerts_count > 0">
+          <span class="chip chip-elevated" *ngIf="summary.severity_breakdown.elevated > 0">{{ summary.severity_breakdown.elevated }} ELEVATED</span>
+          <span class="chip chip-watch" *ngIf="summary.severity_breakdown.watch > 0">{{ summary.severity_breakdown.watch }} WATCH</span>
         </div>
       </div>
+      <div class="card">
+        <p class="label">Hectares Lost This Month</p>
+        <p class="value data-mono">{{ summary.hectares_lost_this_month }} ha</p>
+      </div>
+    </div>
 
-      <app-sparkline
-        title="Flood Risk Index"
-        [values]="floodRiskTrend"
-        [labels]="floodRiskLabels"
-      ></app-sparkline>
-      <p class="hint">Placeholder trend — real historical data pending ML pipeline.</p>
-    </main>
-  </div>
+    <div class="dam-levels" *ngIf="summary && summary.dam_levels.length > 0">
+      <p class="section-label">Dam &amp; Reservoir Levels</p>
+      <div class="dam-row" *ngFor="let dam of summary.dam_levels">
+        <div class="dam-header">
+          <span class="dam-name">{{ dam.dam_name }}</span>
+          <span class="dam-percent data-mono">{{ damPercent(dam.dam_name, dam.level_m) }}%</span>
+        </div>
+        <div class="bar-track">
+          <div
+            class="bar-fill"
+            [ngClass]="damBarClass(damPercent(dam.dam_name, dam.level_m))"
+            [style.width.%]="damPercent(dam.dam_name, dam.level_m)"
+          ></div>
+        </div>
+      </div>
+      <p class="hint">% is a placeholder estimate pending real capacity data — not verified against PDRRMO's actual spillway levels.</p>
+    </div>
+  </main>
 </div>

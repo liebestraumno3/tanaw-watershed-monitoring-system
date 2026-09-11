@@ -79,7 +79,7 @@ Tables already scaffolded in `app/models/models.py`:
 - `GET /events?municipality=&status=&detector_layer=&sort=` → paginated, scoped by role
 
 **Screen 7 — Notification Preview**
-- `POST /alerts/{id}/notify-test` — body: `{"channel": "email"}` only → pre-filled bubble/email content
+- `GET /notifications/preview/{event_id}?channel=sms|email` → pre-filled bubble/email content
 
 **Screen 8 — About / Data Sources**
 - `GET /public/about` → static content, no auth required

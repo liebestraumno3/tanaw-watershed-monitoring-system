@@ -1,3 +1,660 @@
-def test_placeholder():
-    # Replace with real detector tests once ml/detectors/ has logic
-    assert True
+"""Smoke + property tests for ml.detectors.random_forest.features.
+
+Run from the project root or the ``ml`` folder:
+
+    python -m pytest ml/tests/test_smoke.py -v
+    # or, from inside ml/:
+    pytest tests/test_smoke.py -v
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+import pytest
+
+# Make ml/ the package root whether pytest is invoked from the project root
+# or from inside the ml/ folder (matches the ML-CI workflow layout).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_ML_ROOT = os.path.dirname(_HERE)
+if _ML_ROOT not in sys.path:
+    sys.path.insert(0, _ML_ROOT)
+
+from detectors.random_forest.features import (
+    S2_BAND_DEFAULT,
+    LANDSAT_BAND_DEFAULT,
+    apply_qa_mask,
+    build_feature_names,
+    compute_delta_ndvi,
+    compute_glcm_metrics,
+    compute_ndvi,
+    compute_ndwi,
+    extract_all_indices,
+    impute_nan,
+    raster_to_dataframe,
+)
+
+
+def _seed() -> np.random.Generator:
+    return np.random.default_rng(42)
+
+
+def _sentinel_stack(rng: np.random.Generator, shape=(6, 16, 18)) -> np.ndarray:
+    """Six bands in S2 order: blue, green, red, nir, swir1, swir2.
+
+    NIR is deliberately boosted above red so NDVI lands in the realistic
+    positive range instead of oscillating around zero.
+    """
+    stack = (rng.random(shape, dtype=np.float32) * 0.5 + 0.05).astype(np.float32)
+    stack[S2_BAND_DEFAULT["nir"]] = (stack[S2_BAND_DEFAULT["red"]] * 2.1 + 0.15).astype(
+        np.float32
+    )
+    return stack
+
+
+# ---------------------------------------------------------------------------
+# Spectral indices
+# ---------------------------------------------------------------------------
+class TestSpectralIndices:
+    def test_ndvi_range_and_shape(self):
+        stack = _sentinel_stack(_seed())
+        ndvi = compute_ndvi(stack, source="sentinel-2")
+        assert ndvi.shape == stack.shape[1:]
+        assert np.nanmin(ndvi) >= -1.0
+        assert np.nanmax(ndvi) <= 1.0
+        assert np.nanmean(ndvi) > 0.2
+
+    def test_ndvi_explicit_indices_override_band_map(self):
+        stack = _sentinel_stack(_seed())
+        baseline = compute_ndvi(stack)
+        overridden = compute_ndvi(stack, red_idx=2, nir_idx=3, band_map={})
+        np.testing.assert_allclose(baseline, overridden)
+
+    def test_ndvi_zero_denominator_is_nan_not_inf(self):
+        stack = np.zeros((4, 4, 4), dtype=np.float32)
+        ndvi = compute_ndvi(stack, red_idx=1, nir_idx=2)
+        assert not np.any(np.isinf(ndvi))
+        assert np.all(np.isnan(ndvi))
+
+    def test_ndwi_two_variants(self):
+        stack = _sentinel_stack(_seed())
+        mcfeeters = compute_ndwi(stack, variant="mcfeeters")
+        gao = compute_ndwi(stack, variant="gao")
+        assert mcfeeters.shape == stack.shape[1:]
+        assert gao.shape == stack.shape[1:]
+        with pytest.raises(AssertionError):
+            np.testing.assert_allclose(mcfeeters, gao)
+
+    def test_ndwi_unknown_variant_raises(self):
+        stack = _sentinel_stack(_seed())
+        with pytest.raises(ValueError):
+            compute_ndwi(stack, variant="bogus")
+
+    def test_delta_ndvi_matches_manual_difference(self):
+        rng = _seed()
+        cur = _sentinel_stack(rng)
+        hist = cur * 0.92 + 0.03
+        cur_ndvi = compute_ndvi(cur)
+        hist_ndvi = compute_ndvi(hist)
+        delta = compute_delta_ndvi(cur_ndvi, hist_ndvi)
+        np.testing.assert_allclose(delta, cur_ndvi - hist_ndvi, rtol=1e-6)
+
+    def test_delta_ndvi_shape_mismatch_raises(self):
+        with pytest.raises(ValueError):
+            compute_delta_ndvi(np.zeros((4, 4)), np.zeros((5, 5)))
+
+    def test_extract_all_indices_includes_delta_when_historical_given(self):
+        rng = _seed()
+        cur = _sentinel_stack(rng)
+        hist = _sentinel_stack(rng)
+        feats = extract_all_indices(cur, historical_stack=hist)
+        for key in (
+            "ndvi",
+            "ndwi_mcfeeters",
+            "ndwi_gao",
+            "historical_ndvi",
+            "delta_ndvi",
+        ):
+            assert key in feats
+            assert feats[key].shape == cur.shape[1:]
+
+    def test_extract_all_indices_no_historical_omits_delta(self):
+        cur = _sentinel_stack(_seed())
+        feats = extract_all_indices(cur)
+        assert "delta_ndvi" not in feats
+        assert "historical_ndvi" not in feats
+
+
+# ---------------------------------------------------------------------------
+# GLCM texture
+# ---------------------------------------------------------------------------
+class TestGLCMTexture:
+    def test_output_shapes(self):
+        ndvi = compute_ndvi(_sentinel_stack(_seed()))
+        metrics = compute_glcm_metrics(ndvi, window=5, levels=16)
+        assert set(metrics) == {"variance", "contrast"}
+        assert metrics["variance"].shape == ndvi.shape
+        assert metrics["contrast"].shape == ndvi.shape
+
+    def test_window_must_be_odd_and_at_least_three(self):
+        ndvi = compute_ndvi(_sentinel_stack(_seed()))
+        with pytest.raises(ValueError):
+            compute_glcm_metrics(ndvi, window=2)
+        with pytest.raises(ValueError):
+            compute_glcm_metrics(ndvi, window=1)
+
+    def test_contrast_higher_on_synthetic_edge(self):
+        img = np.zeros((32, 32), dtype=np.float32)
+        img[:, :16] = 0.1
+        img[:, 16:] = 0.9
+        metrics = compute_glcm_metrics(img, window=7, levels=4)
+        interior_col = 8
+        edge_col = 15
+        row = 16
+        interior_contrast = metrics["contrast"][row, interior_col]
+        edge_contrast = metrics["contrast"][row, edge_col]
+        opposite_col = 24
+        opposite_contrast = metrics["contrast"][row, opposite_col]
+        assert edge_contrast > interior_contrast
+        assert edge_contrast > opposite_contrast
+        assert metrics["variance"][row, edge_col] > 0
+
+    def test_nodata_mask_is_honoured(self):
+        ndvi = compute_ndvi(_sentinel_stack(_seed()))
+        nodata = np.zeros_like(ndvi, dtype=bool)
+        nodata[:5, :5] = True
+        m1 = compute_glcm_metrics(ndvi, nodata_mask=nodata, window=5, levels=8)
+        m2 = compute_glcm_metrics(ndvi, window=5, levels=8)
+        assert np.isfinite(m1["contrast"][10, 10])
+        with pytest.raises(AssertionError):
+            np.testing.assert_allclose(m1["contrast"], m2["contrast"])
+
+
+# ---------------------------------------------------------------------------
+# QA masking + imputation
+# ---------------------------------------------------------------------------
+class TestQAMaskAndImputation:
+    def test_qa_mask_pixels_become_nan(self):
+        stack = _sentinel_stack(_seed())
+        mask = np.zeros(stack.shape[1:], dtype=bool)
+        mask[3, 5] = True
+        mask[4:6, 7:9] = True
+        masked = apply_qa_mask(stack, mask)
+        assert np.all(np.isnan(masked[:, mask]))
+        assert not np.any(np.isnan(masked[:, ~mask]))
+
+    def test_qa_mask_shape_checks(self):
+        stack = _sentinel_stack(_seed())
+        with pytest.raises(ValueError):
+            apply_qa_mask(stack, np.zeros((5, 5), dtype=bool))
+        with pytest.raises(ValueError):
+            apply_qa_mask(stack, np.zeros((5, 5, 5), dtype=bool))
+
+    @pytest.mark.parametrize(
+        "strategy",
+        ["local_mean", "global_mean", "global_median", "constant"],
+    )
+    def test_imputation_eliminates_all_nan(self, strategy):
+        arr = np.array(
+            [[1.0, np.nan, 3.0], [4.0, 5.0, np.nan], [np.nan, 8.0, 9.0]],
+            dtype=np.float32,
+        )
+        filled = impute_nan(arr, strategy=strategy, fill_value=42.0)
+        assert not np.any(np.isnan(filled))
+        for (y, x) in [(0, 0), (0, 2), (1, 0), (1, 1), (2, 1), (2, 2)]:
+            assert filled[y, x] == pytest.approx(arr[y, x], abs=1e-6)
+
+    def test_imputation_accepts_3d_stack(self):
+        stack = _sentinel_stack(_seed())
+        stack[2, 0, 0] = np.nan
+        stack[0, 2, 2] = np.nan
+        filled = impute_nan(stack, strategy="local_mean")
+        assert filled.shape == stack.shape
+        assert not np.any(np.isnan(filled))
+
+
+# ---------------------------------------------------------------------------
+# End-to-end pipeline -> pandas DataFrame
+# ---------------------------------------------------------------------------
+class TestRasterToDataFrame:
+    def test_basic_pipeline_returns_clean_dataframe(self):
+        rng = _seed()
+        cur = _sentinel_stack(rng)
+        hist = _sentinel_stack(rng)
+        qa = np.zeros(cur.shape[1:], dtype=bool)
+        qa[0, 0] = True
+        qa[2, 3] = True
+        df = raster_to_dataframe(
+            cur,
+            qa_mask=qa,
+            historical_stack=hist,
+            include_texture=True,
+            texture_window=5,
+            texture_levels=16,
+            normalize=False,
+            band_names=["B2", "B3", "B4", "B8", "B11", "B12"],
+        )
+        expected_cols = build_feature_names(
+            raw_bands=["B2", "B3", "B4", "B8", "B11", "B12"],
+            include_texture=True,
+            include_delta=True,
+        )
+        assert list(df.columns) == expected_cols
+        assert isinstance(df, pd.DataFrame)
+        assert df.isna().sum().sum() == 0
+        assert all(dtype == np.float32 for dtype in df.dtypes)
+        assert len(df) == np.prod(cur.shape[1:]) - 2
+
+    def test_normalize_centers_columns_and_returns_scaler(self):
+        rng = _seed()
+        cur = _sentinel_stack(rng)
+        hist = _sentinel_stack(rng)
+        df, scaler = raster_to_dataframe(
+            cur,
+            historical_stack=hist,
+            normalize=True,
+            return_scaler=True,
+            include_texture=False,
+        )
+        assert scaler is not None
+        for col in df.columns:
+            assert abs(df[col].mean()) < 0.1
+            assert 0.7 < df[col].std() < 1.4
+
+    def test_inference_scaler_reuse_is_consistent(self):
+        rng = _seed()
+        train = _sentinel_stack(rng)
+        train_hist = _sentinel_stack(rng)
+        train_df, scaler = raster_to_dataframe(
+            train,
+            historical_stack=train_hist,
+            normalize=True,
+            return_scaler=True,
+            include_texture=False,
+        )
+        test_stack = _sentinel_stack(rng)
+        test_hist = _sentinel_stack(rng)
+        test_df = raster_to_dataframe(
+            test_stack,
+            historical_stack=test_hist,
+            normalize=True,
+            scaler=scaler,
+            return_scaler=False,
+            include_texture=False,
+        )
+        assert list(train_df.columns) == list(test_df.columns)
+        assert not test_df.isna().any().any()
+
+    def test_row_coords_included_when_requested(self):
+        cur = _sentinel_stack(_seed())
+        df = raster_to_dataframe(
+            cur, normalize=False, include_texture=False, row_coords=True
+        )
+        assert "row" in df.columns and "col" in df.columns
+        rows, cols = cur.shape[1:]
+        assert set(df["row"].unique()) == set(range(rows))
+        assert set(df["col"].unique()) == set(range(cols))
+
+    def test_drop_nan_false_keeps_shape_when_no_mask(self):
+        cur = _sentinel_stack(_seed())
+        df = raster_to_dataframe(
+            cur,
+            normalize=False,
+            include_texture=False,
+            drop_remaining_nan=False,
+        )
+        assert len(df) == np.prod(cur.shape[1:])
+
+    def test_band_names_mismatch_raises(self):
+        cur = _sentinel_stack(_seed())
+        with pytest.raises(ValueError):
+            raster_to_dataframe(cur, band_names=["only", "two"])
+
+
+# ---------------------------------------------------------------------------
+# cheatsheet §1 ML layout: ndvi wrapper module + rule_based detector
+# ---------------------------------------------------------------------------
+class TestNdviWrapperModule:
+    def test_ndvi_from_stack_delegates_and_preserves_float32(self):
+        stack = _sentinel_stack(_seed())
+        from ndvi.compute import ndvi_from_stack
+        out = ndvi_from_stack(stack, source="sentinel-2")
+        ref = compute_ndvi(stack, source="sentinel-2")
+        assert out.dtype == np.float32
+        np.testing.assert_allclose(out, ref, rtol=1e-6)
+
+    def test_cloud_masked_ndvi_sets_masked_to_nan(self):
+        stack = _sentinel_stack(_seed())
+        qa_mask = np.zeros(stack.shape[1:], dtype=bool)
+        qa_mask[:5, :5] = True  # top-left 5x5 is cloud/shadow
+        from ndvi.compute import cloud_masked_ndvi
+        out = cloud_masked_ndvi(stack, qa_mask)
+        assert out.dtype == np.float32
+        # masked pixels are NaN
+        assert np.all(np.isnan(out[:5, :5]))
+        # unmasked matches direct NDVI (after NaN removal)
+        direct = compute_ndvi(stack)
+        valid = ~qa_mask
+        np.testing.assert_allclose(out[valid], direct[valid], rtol=1e-6, equal_nan=False)
+
+    def test_ndvi_timeseries_delta_baseline_slot_is_zero(self):
+        rng = _seed()
+        scene_cur = _sentinel_stack(rng)
+        scene_hist = (scene_cur * 0.9 + 0.02).astype(np.float32)
+        scenes = [scene_hist, scene_cur]
+        from ndvi.compute import ndvi_timeseries_delta
+        deltas = ndvi_timeseries_delta(scenes, hist_idx=0)
+        assert len(deltas) == 2
+        # baseline slot (hist_idx=0) is zero, not a NaN or junk value
+        np.testing.assert_allclose(deltas[0], 0.0)
+        # non-baseline slot has expected negative delta (hist > cur NDVI typically)
+        assert deltas[1].dtype == np.float32
+        assert deltas[1].shape == scene_cur.shape[1:]
+
+    def test_ndvi_timeseries_delta_empty_list_returns_empty(self):
+        from ndvi.compute import ndvi_timeseries_delta
+        assert ndvi_timeseries_delta([]) == []
+
+
+class TestRuleBasedDetector:
+    def _forest_ndvi(self, rng, shape=(32, 32)):
+        """Produce a realistic NDVI map: mostly healthy forest ~0.7."""
+        base = rng.normal(loc=0.70, scale=0.05, size=shape).astype(np.float32)
+        return np.clip(base, -1.0, 1.0)
+
+    def test_empty_scene_returns_empty_list(self):
+        """An all-healthy scene (no low NDVI) yields zero candidates."""
+        rng = _seed()
+        ndvi = self._forest_ndvi(rng)
+        from detectors.rule_based import detect
+        result = detect(ndvi, delta_ndvi=None, ndvi_threshold=0.35)
+        assert isinstance(result, list)
+        assert len(result) == 0
+
+    def test_delta_threshold_flags_real_drops(self):
+        """A rectangular 8x8 clearcut with NDVI below threshold + strong Δ drop
+        should produce at least one candidate whose bbox covers the patch."""
+        rng = _seed()
+        ndvi = self._forest_ndvi(rng)
+        hist = ndvi.copy()
+        # carve a clearcut in the middle
+        r0, c0, r1, c1 = 10, 12, 17, 19
+        ndvi[r0:r1, c0:c1] = 0.22  # well below 0.35 threshold
+        delta = ndvi - hist  # clearcut area dropped by ~0.48
+
+        from detectors.rule_based import detect
+        candidates = detect(
+            ndvi,
+            delta_ndvi=delta,
+            ndvi_threshold=0.35,
+            delta_threshold=-0.15,
+            min_pixel_area=6,
+            pixel_size_m=10.0,
+        )
+        assert len(candidates) >= 1
+        # all candidates expose the DegradationEvent-compatible shape
+        for cand in candidates:
+            for key in (
+                "bbox_row_col", "ndvi_mean", "delta_ndvi_mean",
+                "pixel_count", "hectares_estimate",
+                "confidence_score", "detector_layer",
+            ):
+                assert key in cand, f"candidate missing key {key}"
+            (cr0, cc0, cr1, cc1) = cand["bbox_row_col"]
+            assert 0 <= cr0 <= cr1 < ndvi.shape[0]
+            assert 0 <= cc0 <= cc1 < ndvi.shape[1]
+            assert cand["detector_layer"] == "rule_based"
+            assert 0.0 <= cand["confidence_score"] <= 1.0
+            # hectares: 64 pixels at 10m = 64*100/10000 = 0.64 ha minimum
+            assert cand["hectares_estimate"] >= 0.0
+
+        # the top candidate (first one = largest/heaviest) should overlap
+        # our planted clearcut area.
+        largest = max(candidates, key=lambda c: c["pixel_count"])
+        (br0, bc0, br1, bc1) = largest["bbox_row_col"]
+        overlap_r0 = max(br0, r0)
+        overlap_c0 = max(bc0, c0)
+        overlap_r1 = min(br1, r1 - 1)
+        overlap_c1 = min(bc1, c1 - 1)
+        assert overlap_r1 >= overlap_r0 and overlap_c1 >= overlap_c0, (
+            "Top rule_based candidate bbox does not overlap the planted clearcut"
+        )
+        # ndvi_mean inside the candidate should definitely be below threshold
+        assert largest["ndvi_mean"] < 0.35
+        # delta_ndvi_mean is definitely negative for a clearcut
+        assert largest["delta_ndvi_mean"] < 0.0
+
+    def test_min_pixel_area_filters_single_pixel_noise(self):
+        rng = _seed()
+        ndvi = self._forest_ndvi(rng)
+        hist = ndvi.copy()
+        # Planted: 4 isolated low pixels (well below default min_pixel_area=6)
+        for (r, c) in [(3, 3), (28, 5), (15, 27), (7, 22)]:
+            ndvi[r, c] = 0.1
+        delta = ndvi - hist
+        from detectors.rule_based import detect
+        candidates = detect(
+            ndvi, delta_ndvi=delta,
+            ndvi_threshold=0.35, delta_threshold=-0.05,
+            min_pixel_area=6,
+        )
+        # every single-pixel cluster dropped — no spurious candidates
+        for cand in candidates:
+            assert cand["pixel_count"] >= 6
+
+    def test_detector_shape_compatible_with_degradation_event(self):
+        """Candidate dicts can be directly mapped to DegradationEvent kwargs
+        (barring geom/scene_id which come from the raster-clip step upstream)."""
+        rng = _seed()
+        ndvi = self._forest_ndvi(rng)
+        hist = ndvi.copy()
+        ndvi[8:14, 8:14] = 0.2
+        delta = ndvi - hist
+        from detectors.rule_based import detect
+        candidates = detect(ndvi, delta_ndvi=delta, min_pixel_area=4)
+        cand = candidates[0]
+        # DegradationEvent requires these non-null float fields:
+        for required_float in ("hectares_estimate", "confidence_score", "ndvi_mean", "delta_ndvi_mean"):
+            assert isinstance(cand[required_float], float)
+            assert np.isfinite(cand[required_float])
+
+
+class TestPipelineAndModelUtilities:
+    def test_mock_scene_produces_one_clear_candidate(self):
+        from pipeline import build_mock_scene, process_scene
+
+        current, historical, qa_mask = build_mock_scene()
+        result = process_scene(current, qa_mask, historical_stack=historical)
+
+        assert len(result["candidates"]) == 1
+        candidate = result["candidates"][0]
+        assert candidate["pixel_count"] == 64
+        assert candidate["hectares_estimate"] == pytest.approx(0.64)
+        assert candidate["delta_ndvi_mean"] < -0.9
+        assert candidate["confidence_score"] == pytest.approx(1.0)
+
+    def test_process_scene_runs_mask_ndvi_features_and_detection(self):
+        from pipeline import process_scene
+
+        current = _sentinel_stack(_seed(), shape=(6, 12, 12))
+        historical = current.copy()
+        current[3, 4:9, 4:9] = 0.05
+        result = process_scene(
+            current,
+            np.zeros((12, 12), dtype=bool),
+            historical,
+            min_pixel_area=4,
+        )
+        assert result["ndvi"].shape == (12, 12)
+        assert result["delta_ndvi"].shape == (12, 12)
+        assert not result["features"].empty
+        assert result["candidates"]
+
+    def test_train_and_evaluate_random_forest(self):
+        from detectors.random_forest.evaluate import evaluate_model
+        from detectors.random_forest.train import train_random_forest
+
+        rng = _seed()
+        features = pd.DataFrame({
+            "ndvi": np.r_[rng.uniform(0.65, 0.85, 20), rng.uniform(0.05, 0.25, 20)],
+            "delta_ndvi": np.r_[rng.uniform(-0.05, 0.05, 20), rng.uniform(-0.6, -0.2, 20)],
+        })
+        labels = np.r_[np.zeros(20, dtype=int), np.ones(20, dtype=int)]
+        model = train_random_forest(features, labels, n_estimators=20)
+        metrics = evaluate_model(model, features, labels)
+        assert metrics["precision"] >= 0.8
+        assert metrics["recall"] >= 0.8
+
+    def test_training_rejects_single_class_labels(self):
+        from detectors.random_forest.train import train_random_forest
+
+        with pytest.raises(ValueError, match="at least two classes"):
+            train_random_forest(pd.DataFrame({"ndvi": [0.2, 0.3]}), [1, 1])
+
+
+class TestSceneDownloadFallback:
+    def test_empty_sentinel_collection_falls_back_to_landsat(self, tmp_path, monkeypatch):
+        from ingestion.fetch_scenes import SceneQuery, download_first_scene
+
+        class FakeValue:
+            def __init__(self, value):
+                self.value = value
+
+            def getInfo(self):
+                return self.value
+
+        class FakeImage:
+            def select(self, bands):
+                return self
+
+            def getDownloadURL(self, params):
+                return "https://example.test/mock-scene"
+
+        class FakeCollection:
+            def __init__(self, source):
+                self.source = source
+
+            def filterBounds(self, bounds):
+                return self
+
+            def filterDate(self, start, end):
+                return self
+
+            def filter(self, condition):
+                return self
+
+            def size(self):
+                return FakeValue(0 if self.source == "COPERNICUS/S2_SR_HARMONIZED" else 1)
+
+            def sort(self, field):
+                return self
+
+            def first(self):
+                return FakeImage() if self.source.startswith("LANDSAT/") else None
+
+        class FakeEE:
+            class Geometry:
+                @staticmethod
+                def Rectangle(bounds):
+                    return bounds
+
+            class Filter:
+                @staticmethod
+                def lt(field, value):
+                    return (field, value)
+
+            def ImageCollection(self, source):
+                return FakeCollection(source)
+
+        monkeypatch.setattr(
+            "ingestion.fetch_scenes.urlopen",
+            lambda url: _FakeResponse(b"mock geotiff"),
+        )
+        output = download_first_scene(
+            SceneQuery("2026-01-01", "2026-01-31"),
+            tmp_path / "scene.tif",
+            ee_module=FakeEE(),
+        )
+        assert output.read_bytes() == b"mock geotiff"
+
+
+def test_sentinel_download_defaults_to_native_10m_and_scl(monkeypatch):
+    from ingestion.fetch_scenes import BANDS, SceneQuery, download_first_scene
+
+    captured = {}
+
+    class FakeValue:
+        def getInfo(self):
+            return 1
+
+    class FakeImage:
+        def select(self, bands):
+            captured["bands"] = bands
+            return self
+
+        def getDownloadURL(self, params):
+            captured["params"] = params
+            return "https://example.test/mock-scene"
+
+    class FakeCollection:
+        def filterBounds(self, bounds):
+            return self
+
+        def filterDate(self, start, end):
+            return self
+
+        def filter(self, condition):
+            return self
+
+        def size(self):
+            return FakeValue()
+
+        def sort(self, field):
+            return self
+
+        def first(self):
+            return FakeImage()
+
+    class FakeEE:
+        class Geometry:
+            @staticmethod
+            def Rectangle(bounds):
+                return bounds
+
+        class Filter:
+            @staticmethod
+            def lt(field, value):
+                return (field, value)
+
+        def ImageCollection(self, source):
+            return FakeCollection()
+
+    monkeypatch.setattr(
+        "ingestion.fetch_scenes.urlopen",
+        lambda url: _FakeResponse(b"mock geotiff"),
+    )
+    output = download_first_scene(
+        SceneQuery("2026-01-01", "2026-01-31"),
+        "native-resolution-scene.tif",
+        ee_module=FakeEE(),
+    )
+    assert output.read_bytes() == b"mock geotiff"
+    assert captured["bands"] == BANDS["sentinel-2"]
+    assert captured["bands"][-1] == "SCL"
+    assert captured["params"]["scale"] == 10
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self.payload = payload
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        return False
+
+    def read(self):
+        return self.payload

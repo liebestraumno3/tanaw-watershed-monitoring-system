@@ -1,0 +1,53 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tanaw}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tanawdev}
+      POSTGRES_DB: ${POSTGRES_DB:-tanaw}
+    volumes:
+      - tanaw-db-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tanaw} -d ${POSTGRES_DB:-tanaw}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://tanaw:tanawdev@db:5432/tanaw}
+      JWT_SECRET: ${JWT_SECRET:-dev-secret-change-me}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      GEE_SERVICE_ACCOUNT_JSON_PATH: ${GEE_SERVICE_ACCOUNT_JSON_PATH:-}
+      ENABLE_MOCK_ML: ${ENABLE_MOCK_ML:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
+    ports:
+      - "8000:8000"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend:/app
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "4200:4200"
+    depends_on:
+      - backend
+    environment:
+      API_URL: ${API_URL:-http://localhost:8000}
+    command: npm run start -- --host 0.0.0.0 --disable-host-check
+    volumes:
+      - ./frontend/src:/app/src
+
+volumes:
+  tanaw-db-data:

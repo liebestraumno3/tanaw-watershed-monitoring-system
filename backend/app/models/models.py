@@ -3,9 +3,10 @@ Matches TANAW_Complete_Documentation §2.2 Data Models exactly.
 One table per row in that spec's table — keep this file, the Pydantic
 schemas in app/schemas/, and the frontend TS interfaces in lockstep.
 """
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Enum, ARRAY
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Enum, ARRAY, Boolean, Text
 from sqlalchemy.orm import relationship
 from geoalchemy2 import Geometry
+from datetime import datetime, timezone
 
 from app.db.base import Base
 from app.core.enums import (
@@ -35,6 +36,23 @@ class NdviScene(Base):
     events = relationship("DegradationEvent", back_populates="scene")
 
 
+class ProcessingJob(Base):
+    __tablename__ = "processing_jobs"
+    id = Column(String, primary_key=True)
+    idempotency_key = Column(String, nullable=False, unique=True)
+    status = Column(Enum(ProcessingStatus), nullable=False, default=ProcessingStatus.PENDING)
+    date_start = Column(String, nullable=False)
+    date_end = Column(String, nullable=False)
+    historical_date_start = Column(String, nullable=True)
+    historical_date_end = Column(String, nullable=True)
+    cloud_pct = Column(Float, nullable=False)
+    min_pixel_area = Column(Integer, nullable=False)
+    scene_id = Column(Integer, ForeignKey("ndvi_scenes.id"), nullable=True)
+    error_message = Column(Text, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    updated_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+
 class DegradationEvent(Base):
     __tablename__ = "degradation_events"
     id = Column(Integer, primary_key=True)
@@ -45,9 +63,11 @@ class DegradationEvent(Base):
     detector_layer = Column(Enum(DetectorLayer), nullable=False)
     confidence_score = Column(Float, nullable=False)
     status = Column(Enum(EventStatus), nullable=False, default=EventStatus.NEW)
+    reviewed = Column(Boolean, nullable=False, default=False)
 
     scene = relationship("NdviScene", back_populates="events")
     alerts = relationship("Alert", back_populates="event")
+    notification_logs = relationship("NotificationLog", back_populates="event")
 
 
 class DamLevel(Base):
@@ -94,3 +114,16 @@ class User(Base):
     phone = Column(String, nullable=True)
     role = Column(String, nullable=False, default="viewer")  # "admin" | "viewer"
     hashed_password = Column(String, nullable=False)
+
+
+class NotificationLog(Base):
+    __tablename__ = "notification_logs"
+    id = Column(Integer, primary_key=True)
+    event_id = Column(Integer, ForeignKey("degradation_events.id"), nullable=False)
+    channel = Column(String, nullable=False)  # "sms" | "email" | "in_app"
+    content = Column(Text, nullable=False)
+    simulated = Column(Boolean, nullable=False, default=True)
+    sent_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+
+    event = relationship("DegradationEvent", back_populates="notification_logs")

@@ -5,6 +5,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user
 from app.models.models import WatershedBoundary, User
 from app.schemas.watershed import WatershedBoundaryOut
+from geoalchemy2.shape import to_shape
 
 router = APIRouter()
 
@@ -21,4 +22,15 @@ def get_boundary(
         if boundary is None:
             raise HTTPException(status_code=404, detail="Watershed boundary not seeded yet")
         _cache["boundary"] = boundary
-    return _cache["boundary"]
+    boundary = _cache["boundary"]
+    from shapely.geometry import mapping
+
+    return WatershedBoundaryOut(
+        id=boundary.id,
+        geometry=mapping(to_shape(boundary.geometry)),
+        proclamation_ref=boundary.proclamation_ref,
+        municipality=[
+            value.value if hasattr(value, "value") else str(value)
+            for value in boundary.municipality
+        ],
+    )
