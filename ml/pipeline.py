@@ -12,12 +12,12 @@ import numpy as np
 from numpy.typing import NDArray
 
 try:
-    from .detectors.random_forest.features import raster_to_dataframe
     from .detectors.rule_based import detect
+    from .feature_contract import raster_model_features
     from .ndvi.compute import cloud_masked_ndvi
 except ImportError:
-    from detectors.random_forest.features import raster_to_dataframe
     from detectors.rule_based import detect
+    from feature_contract import raster_model_features
     from ndvi.compute import cloud_masked_ndvi
 
 
@@ -31,6 +31,8 @@ def process_scene(
     ndvi_threshold: float = 0.35,
     delta_threshold: float = -0.15,
     min_pixel_area: int = 6,
+    rf_model: Any | None = None,
+    rf_threshold: float = 0.5,
 ) -> dict[str, Any]:
     """Mask a scene, compute NDVI/features, and produce rule-based candidates."""
     ndvi = cloud_masked_ndvi(scene_stack, qa_mask)
@@ -49,17 +51,27 @@ def process_scene(
         delta_threshold=delta_threshold,
         min_pixel_area=min_pixel_area,
     )
-    features = raster_to_dataframe(
+    features = raster_model_features(
         scene_stack,
         qa_mask=qa_mask,
         historical_stack=historical_stack,
-        normalize=False,
-        include_texture=False,
     )
+    rf_scores = None
+    if rf_model is not None:
+        try:
+            from .model_inference import score_model
+        except ImportError:
+            from model_inference import score_model
+        rf_scores = score_model(
+            rf_model,
+            features,
+            threshold=rf_threshold,
+        )
     return {
         "ndvi": ndvi,
         "delta_ndvi": delta_ndvi,
         "features": features,
+        "rf_scores": rf_scores,
         "candidates": candidates,
     }
 

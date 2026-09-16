@@ -20,3 +20,4 @@ ml/data/raw/
 *.tif
 *.tiff
 backend/ml/data/raw/
+.geminiignore

@@ -1,3 +1,13 @@
-from datasets.prepare import load_labeled_features, load_scene_manifest
+from datasets.prepare import (
+	group_manual_labels,
+	load_labeled_features,
+	load_scene_manifest,
+	write_grouped_manual_labels,
+)
 
-__all__ = ["load_labeled_features", "load_scene_manifest"]
+__all__ = [
+	"group_manual_labels",
+	"load_labeled_features",
+	"load_scene_manifest",
+	"write_grouped_manual_labels",
+]

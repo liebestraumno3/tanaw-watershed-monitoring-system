@@ -1,0 +1,418 @@
+{
+  "input": "ml\\data\\raw\\training\\labeled_features.csv",
+  "feature_contract_version": "sentinel2-sr-v1",
+  "feature_columns": [
+    "B2",
+    "B3",
+    "B4",
+    "B8",
+    "B11",
+    "B12",
+    "ndvi",
+    "ndwi",
+    "ndmi"
+  ],
+  "training_rows": 551,
+  "training_groups": 446,
+  "fit_rows": 440,
+  "fit_groups": 356,
+  "validation_rows": 111,
+  "validation_groups": 90,
+  "validation_group_overlap": 0,
+  "validation_confusion_matrix": [
+    [
+      41,
+      14
+    ],
+    [
+      24,
+      32
+    ]
+  ],
+  "validation_classification_report": {
+    "0": {
+      "precision": 0.6307692307692307,
+      "recall": 0.7454545454545455,
+      "f1-score": 0.6833333333333333,
+      "support": 55.0
+    },
+    "1": {
+      "precision": 0.6956521739130435,
+      "recall": 0.5714285714285714,
+      "f1-score": 0.6274509803921569,
+      "support": 56.0
+    },
+    "accuracy": 0.6576576576576577,
+    "macro avg": {
+      "precision": 0.6632107023411371,
+      "recall": 0.6584415584415584,
+      "f1-score": 0.6553921568627451,
+      "support": 111.0
+    },
+    "weighted avg": {
+      "precision": 0.663502967850794,
+      "recall": 0.6576576576576577,
+      "f1-score": 0.6551404345521993,
+      "support": 111.0
+    }
+  },
+  "validation_thresholds": {
+    "fixed_0_5": {
+      "threshold": 0.5,
+      "confusion_matrix": [
+        [
+          41,
+          14
+        ],
+        [
+          23,
+          33
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.640625,
+          "recall": 0.7454545454545455,
+          "f1-score": 0.6890756302521008,
+          "support": 55.0
+        },
+        "1": {
+          "precision": 0.7021276595744681,
+          "recall": 0.5892857142857143,
+          "f1-score": 0.6407766990291263,
+          "support": 56.0
+        },
+        "accuracy": 0.6666666666666666,
+        "macro avg": {
+          "precision": 0.671376329787234,
+          "recall": 0.6673701298701299,
+          "f1-score": 0.6649261646406135,
+          "support": 111.0
+        },
+        "weighted avg": {
+          "precision": 0.6716533687943264,
+          "recall": 0.6666666666666666,
+          "f1-score": 0.6647086018873569,
+          "support": 111.0
+        }
+      },
+      "predicted_positive_rate": 0.42342342342342343
+    },
+    "selected_on_validation": {
+      "threshold": 0.185,
+      "confusion_matrix": [
+        [
+          12,
+          43
+        ],
+        [
+          3,
+          53
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.8,
+          "recall": 0.21818181818181817,
+          "f1-score": 0.34285714285714286,
+          "support": 55.0
+        },
+        "1": {
+          "precision": 0.5520833333333334,
+          "recall": 0.9464285714285714,
+          "f1-score": 0.6973684210526315,
+          "support": 56.0
+        },
+        "accuracy": 0.5855855855855856,
+        "macro avg": {
+          "precision": 0.6760416666666667,
+          "recall": 0.5823051948051948,
+          "f1-score": 0.5201127819548872,
+          "support": 111.0
+        },
+        "weighted avg": {
+          "precision": 0.674924924924925,
+          "recall": 0.5855855855855856,
+          "f1-score": 0.5217096796044164,
+          "support": 111.0
+        }
+      },
+      "predicted_positive_rate": 0.8648648648648649
+    }
+  },
+  "angat_test_rows": 101,
+  "angat_predicted_positive": 22,
+  "angat_false_positive_rate": 0.21782178217821782,
+  "angat_selected_threshold": {
+    "threshold": 0.185,
+    "predicted_positive": 91,
+    "false_positive_rate": 0.900990099009901
+  },
+  "region_held_out": {
+    "regions": [
+      {
+        "region": "Davao_Ocidental",
+        "rows": 74,
+        "groups": 64,
+        "positive_rows": 28,
+        "classification_report": {
+          "0": {
+            "precision": 0.8780487804878049,
+            "recall": 0.782608695652174,
+            "f1-score": 0.8275862068965517,
+            "support": 46.0
+          },
+          "1": {
+            "precision": 0.696969696969697,
+            "recall": 0.8214285714285714,
+            "f1-score": 0.7540983606557377,
+            "support": 28.0
+          },
+          "accuracy": 0.7972972972972973,
+          "macro avg": {
+            "precision": 0.787509238728751,
+            "recall": 0.8020186335403727,
+            "f1-score": 0.7908422837761446,
+            "support": 74.0
+          },
+          "weighted avg": {
+            "precision": 0.8095323705079803,
+            "recall": 0.7972972972972973,
+            "f1-score": 0.7997799948054329,
+            "support": 74.0
+          }
+        }
+      },
+      {
+        "region": "Ilocos Sur",
+        "rows": 37,
+        "groups": 37,
+        "positive_rows": 0,
+        "classification_report": {
+          "0": {
+            "precision": 1.0,
+            "recall": 0.21621621621621623,
+            "f1-score": 0.35555555555555557,
+            "support": 37.0
+          },
+          "1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 0.0
+          },
+          "accuracy": 0.21621621621621623,
+          "macro avg": {
+            "precision": 0.5,
+            "recall": 0.10810810810810811,
+            "f1-score": 0.17777777777777778,
+            "support": 37.0
+          },
+          "weighted avg": {
+            "precision": 1.0,
+            "recall": 0.21621621621621623,
+            "f1-score": 0.35555555555555557,
+            "support": 37.0
+          }
+        }
+      },
+      {
+        "region": "Ilocos_Norte",
+        "rows": 86,
+        "groups": 61,
+        "positive_rows": 86,
+        "classification_report": {
+          "0": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 0.0
+          },
+          "1": {
+            "precision": 1.0,
+            "recall": 0.11627906976744186,
+            "f1-score": 0.20833333333333334,
+            "support": 86.0
+          },
+          "accuracy": 0.11627906976744186,
+          "macro avg": {
+            "precision": 0.5,
+            "recall": 0.05813953488372093,
+            "f1-score": 0.10416666666666667,
+            "support": 86.0
+          },
+          "weighted avg": {
+            "precision": 1.0,
+            "recall": 0.11627906976744186,
+            "f1-score": 0.20833333333333334,
+            "support": 86.0
+          }
+        }
+      },
+      {
+        "region": "Palawan",
+        "rows": 98,
+        "groups": 67,
+        "positive_rows": 52,
+        "classification_report": {
+          "0": {
+            "precision": 0.4639175257731959,
+            "recall": 0.9782608695652174,
+            "f1-score": 0.6293706293706294,
+            "support": 46.0
+          },
+          "1": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1-score": 0.0,
+            "support": 52.0
+          },
+          "accuracy": 0.45918367346938777,
+          "macro avg": {
+            "precision": 0.23195876288659795,
+            "recall": 0.4891304347826087,
+            "f1-score": 0.3146853146853147,
+            "support": 98.0
+          },
+          "weighted avg": {
+            "precision": 0.2177572059751736,
+            "recall": 0.45918367346938777,
+            "f1-score": 0.2954188668474383,
+            "support": 98.0
+          }
+        }
+      },
+      {
+        "region": "Quezon",
+        "rows": 80,
+        "groups": 65,
+        "positive_rows": 33,
+        "classification_report": {
+          "0": {
+            "precision": 0.5753424657534246,
+            "recall": 0.8936170212765957,
+            "f1-score": 0.7,
+            "support": 47.0
+          },
+          "1": {
+            "precision": 0.2857142857142857,
+            "recall": 0.06060606060606061,
+            "f1-score": 0.1,
+            "support": 33.0
+          },
+          "accuracy": 0.55,
+          "macro avg": {
+            "precision": 0.43052837573385516,
+            "recall": 0.4771115409413281,
+            "f1-score": 0.39999999999999997,
+            "support": 80.0
+          },
+          "weighted avg": {
+            "precision": 0.45587084148727985,
+            "recall": 0.55,
+            "f1-score": 0.45249999999999996,
+            "support": 80.0
+          }
+        }
+      },
+      {
+        "region": "San Jose",
+        "rows": 67,
+        "groups": 63,
+        "positive_rows": 14,
+        "classification_report": {
+          "0": {
+            "precision": 0.9705882352941176,
+            "recall": 0.6226415094339622,
+            "f1-score": 0.7586206896551724,
+            "support": 53.0
+          },
+          "1": {
+            "precision": 0.3939393939393939,
+            "recall": 0.9285714285714286,
+            "f1-score": 0.5531914893617021,
+            "support": 14.0
+          },
+          "accuracy": 0.6865671641791045,
+          "macro avg": {
+            "precision": 0.6822638146167558,
+            "recall": 0.7756064690026954,
+            "f1-score": 0.6559060895084372,
+            "support": 67.0
+          },
+          "weighted avg": {
+            "precision": 0.8500944475483544,
+            "recall": 0.6865671641791045,
+            "f1-score": 0.7156951851162382,
+            "support": 67.0
+          }
+        }
+      },
+      {
+        "region": "Surigao",
+        "rows": 109,
+        "groups": 89,
+        "positive_rows": 63,
+        "classification_report": {
+          "0": {
+            "precision": 0.6666666666666666,
+            "recall": 0.8260869565217391,
+            "f1-score": 0.7378640776699029,
+            "support": 46.0
+          },
+          "1": {
+            "precision": 0.8461538461538461,
+            "recall": 0.6984126984126984,
+            "f1-score": 0.7652173913043478,
+            "support": 63.0
+          },
+          "accuracy": 0.7522935779816514,
+          "macro avg": {
+            "precision": 0.7564102564102564,
+            "recall": 0.7622498274672187,
+            "f1-score": 0.7515407344871254,
+            "support": 109.0
+          },
+          "weighted avg": {
+            "precision": 0.7704069630675136,
+            "recall": 0.7522935779816514,
+            "f1-score": 0.7536737910549491,
+            "support": 109.0
+          }
+        }
+      }
+    ],
+    "skipped": [],
+    "aggregate": {
+      "rows": 551,
+      "classification_report": {
+        "0": {
+          "precision": 0.5233160621761658,
+          "recall": 0.7345454545454545,
+          "f1-score": 0.6111951588502269,
+          "support": 275.0
+        },
+        "1": {
+          "precision": 0.5575757575757576,
+          "recall": 0.3333333333333333,
+          "f1-score": 0.41723356009070295,
+          "support": 276.0
+        },
+        "accuracy": 0.5335753176043557,
+        "macro avg": {
+          "precision": 0.5404459098759617,
+          "recall": 0.5339393939393939,
+          "f1-score": 0.5142143594704649,
+          "support": 551.0
+        },
+        "weighted avg": {
+          "precision": 0.5404769985287745,
+          "recall": 0.5335753176043557,
+          "f1-score": 0.5140383507601569,
+          "support": 551.0
+        }
+      }
+    }
+  },
+  "model": "ml\\data\\models\\angat_rf.joblib"
+}
