@@ -22,3 +22,4 @@ ml/data/raw/
 backend/ml/data/raw/
 .geminiignore
 scratch/
+*.db

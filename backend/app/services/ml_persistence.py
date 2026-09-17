@@ -23,6 +23,102 @@ def _ensure_ml_importable() -> None:
             return
 
 
+def _load_temporal_rf_model(model_path: str | Path | None = None):
+    """Load the calibrated Random Forest temporal model artifact."""
+    import joblib
+    from pathlib import Path
+
+    if model_path is not None:
+        p = Path(model_path)
+        if p.is_file():
+            return joblib.load(p)
+    candidates = [
+        Path("/ml/data/models/angat_rf_temporal.joblib"),
+        Path(__file__).resolve().parents[3] / "ml" / "data" / "models" / "angat_rf_temporal.joblib",
+    ]
+    for c in candidates:
+        if c.is_file():
+            return joblib.load(c)
+    return None
+
+
+def score_candidate_patches(
+    candidates: list[dict],
+    scene_stack,
+    historical_stack,
+    rf_model,
+    rf_threshold: float = 0.840,
+) -> list[dict]:
+    """Score candidate patches using angat_rf_temporal.joblib and calibrated threshold.
+
+    Extracts the 9 temporal change features:
+      ['delta_ndvi', 'delta_swir1', 'delta_swir2', 'delta_red', 'delta_nir',
+       'delta_ndmi', 'ndvi', 'ndwi', 'ndmi']
+    If rf_prob >= rf_threshold:
+      detector_layer = BOTH
+      confidence_score = float(rf_prob)
+    Otherwise:
+      detector_layer = RULE_BASED
+    """
+    if not candidates:
+        return candidates
+
+    import numpy as np
+    import pandas as pd
+    _ensure_ml_importable()
+    from feature_contract import validate_temporal_features
+
+    scale = 10000.0 if float(np.nanmax(scene_stack)) > 10.0 else 1.0
+    cur_norm = scene_stack / scale
+    hist_norm = historical_stack / scale
+
+    rows = []
+    for cand in candidates:
+        r0, c0, r1, c1 = cand["bbox_row_col"]
+        cur = cur_norm[:, r0:r1 + 1, c0:c1 + 1]
+        hist = hist_norm[:, r0:r1 + 1, c0:c1 + 1]
+
+        cur_ndvi = (cur[3] - cur[2]) / (cur[3] + cur[2] + 1e-6)
+        hist_ndvi = (hist[3] - hist[2]) / (hist[3] + hist[2] + 1e-6)
+        delta_ndvi = cur_ndvi - hist_ndvi
+
+        cur_ndwi = (cur[1] - cur[3]) / (cur[1] + cur[3] + 1e-6)
+        cur_ndmi = (cur[3] - cur[4]) / (cur[3] + cur[4] + 1e-6)
+        hist_ndmi = (hist[3] - hist[4]) / (hist[3] + hist[4] + 1e-6)
+        delta_ndmi = cur_ndmi - hist_ndmi
+
+        delta_swir1 = cur[4] - hist[4]
+        delta_swir2 = cur[5] - hist[5]
+        delta_red = cur[2] - hist[2]
+        delta_nir = cur[3] - hist[3]
+
+        rows.append({
+            "delta_ndvi": float(np.nanmean(delta_ndvi)),
+            "delta_swir1": float(np.nanmean(delta_swir1)),
+            "delta_swir2": float(np.nanmean(delta_swir2)),
+            "delta_red": float(np.nanmean(delta_red)),
+            "delta_nir": float(np.nanmean(delta_nir)),
+            "delta_ndmi": float(np.nanmean(delta_ndmi)),
+            "ndvi": float(np.nanmean(cur_ndvi)),
+            "ndwi": float(np.nanmean(cur_ndwi)),
+            "ndmi": float(np.nanmean(cur_ndmi)),
+        })
+
+    df = pd.DataFrame(rows).fillna(0.0)
+    val_df = validate_temporal_features(df)
+    probs = rf_model.predict_proba(val_df)[:, 1]
+
+    for cand, prob in zip(candidates, probs):
+        cand["rf_probability"] = float(prob)
+        if prob >= rf_threshold:
+            cand["detector_layer"] = DetectorLayer.BOTH.value
+            cand["confidence_score"] = float(prob)
+        else:
+            cand["detector_layer"] = DetectorLayer.RULE_BASED.value
+
+    return candidates
+
+
 def persist_downloaded_scene(
     db: Session,
     *,
@@ -34,6 +130,9 @@ def persist_downloaded_scene(
     min_pixel_area: int = 20,
     min_confidence: float = 0.6,
     max_candidates: int = 100,
+    rf_threshold: float = 0.840,
+    rf_model_path: str | None = None,
+    correlate_alerts: bool = True,
 ) -> NdviScene:
     """Run the detector on a downloaded six-band raster and persist results.
 
@@ -55,10 +154,11 @@ def persist_downloaded_scene(
             raise ValueError("downloaded raster must contain at least six ML bands")
         scene_stack = raster.read(list(range(1, 7))).astype(np.float32)
         qa_mask = _read_qa_mask(raster, source)
+        historical_stack = _read_historical_stack(historical_raster_path)
         result = process_scene(
             scene_stack,
             qa_mask,
-            historical_stack=_read_historical_stack(historical_raster_path),
+            historical_stack=historical_stack,
             min_pixel_area=min_pixel_area,
         )
         _write_derived_rasters(
@@ -68,13 +168,26 @@ def persist_downloaded_scene(
             result["ndvi"],
             result["delta_ndvi"],
         )
+        candidates = result["candidates"]
+        if historical_stack is not None:
+            rf_model = _load_temporal_rf_model(rf_model_path)
+            if rf_model is not None:
+                candidates = score_candidate_patches(
+                    candidates,
+                    scene_stack,
+                    historical_stack,
+                    rf_model,
+                    rf_threshold=rf_threshold,
+                )
+
         candidates = [
             candidate
-            for candidate in result["candidates"]
+            for candidate in candidates
             if candidate["confidence_score"] >= min_confidence
         ]
         candidates.sort(
             key=lambda candidate: (
+                1 if candidate.get("detector_layer") == DetectorLayer.BOTH.value else 0,
                 candidate["confidence_score"],
                 candidate["hectares_estimate"],
             ),
@@ -111,6 +224,7 @@ def persist_downloaded_scene(
         scene_geometry_wkt=scene_geometry,
         candidates=candidates,
         candidate_geometries_wkt=candidate_geometries,
+        correlate_alerts=correlate_alerts,
     )
 
 
@@ -211,6 +325,7 @@ def persist_scene_result(
     scene_geometry_wkt: str,
     candidates: Iterable[dict] = (),
     candidate_geometries_wkt: Sequence[str] | None = None,
+    correlate_alerts: bool = True,
 ) -> NdviScene:
     """Persist a processed scene and optional detector results.
 
@@ -247,16 +362,32 @@ def persist_scene_result(
         db.flush()
 
         for candidate, geometry_wkt in zip(candidates_list, geometries):
-            db.add(DegradationEvent(
+            raw_layer = candidate.get("detector_layer", "rule_based")
+            if isinstance(raw_layer, DetectorLayer):
+                layer = raw_layer
+            else:
+                layer = DetectorLayer(str(raw_layer).lower())
+            event = DegradationEvent(
                 scene_id=scene.id,
                 geometry=from_shape(wkt.loads(geometry_wkt), srid=4326),
                 hectares_lost=float(candidate["hectares_estimate"]),
                 ndvi_delta=float(candidate["delta_ndvi_mean"]),
-                detector_layer=DetectorLayer(candidate.get("detector_layer", "rule_based")),
+                detector_layer=layer,
                 confidence_score=float(candidate["confidence_score"]),
                 status=EventStatus.NEW,
                 reviewed=False,
-            ))
+            )
+            db.add(event)
+            db.flush()
+
+            if correlate_alerts:
+                try:
+                    from app.services.correlation import correlate_event
+                    from app.core.enums import Municipality
+                    correlate_event(db, event, Municipality.NORZAGARAY)
+                except Exception:
+                    # Allow graceful degradation if correlation lookups fail
+                    pass
         db.commit()
         db.refresh(scene)
         return scene

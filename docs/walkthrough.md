@@ -62,7 +62,54 @@ The Random Forest model identified change metrics as its primary decision driver
 
 ---
 
-## Validation Status
+## Track 1: Temporal Random Forest Model Integration
 
-- **Automated Tests**: 45 passed in `ml/tests/` (100% pass rate).
-- **Original Files Preserved**: All baseline models and feature files remain untouched.
+[`backend/app/services/ml_persistence.py`](file:///c:/Users/Joevan%20Delos%20Santos/Documents/TANAW/tanaw-watershed-monitoring/backend/app/services/ml_persistence.py) was wired to load [`angat_rf_temporal.joblib`](file:///c:/Users/Joevan%20Delos%20Santos/Documents/TANAW/tanaw-watershed-monitoring/ml/data/models/angat_rf_temporal.joblib):
+
+1. **Artifact Loader (`_load_temporal_rf_model`)**: Searches `/ml/data/models/angat_rf_temporal.joblib` and local workspace paths.
+2. **Candidate Patch Scoring (`score_candidate_patches`)**:
+   - Extracts 9 bi-temporal features per candidate patch: `['delta_ndvi', 'delta_swir1', 'delta_swir2', 'delta_red', 'delta_nir', 'delta_ndmi', 'ndvi', 'ndwi', 'ndmi']`.
+   - Normalizes raw DN surface reflectance (0–10000 vs 0–1).
+   - Validates contract order using `validate_temporal_features`.
+   - Compares predicted clearing probability against calibrated threshold `0.840`:
+     - If `rf_prob >= 0.840`: tags `candidate["detector_layer"] = "both"` and sets `confidence_score = float(rf_prob)`.
+     - Otherwise: preserves `candidate["detector_layer"] = "rule_based"`.
+3. **Alert Generation**: Updates `persist_scene_result` to invoke `correlate_event` on each persisted `DegradationEvent` to generate cross-referenced `Alert` records.
+4. **Resilient Persistence**: Added SQLite fallback in [`backend/app/db/session.py`](file:///c:/Users/Joevan%20Delos%20Santos/Documents/TANAW/tanaw-watershed-monitoring/backend/app/db/session.py) with registered Spatial adapters and JSON list handlers for zero-friction local testing.
+
+---
+
+## Track 2: End-to-End Ingestion & Persistence Verification
+
+Executed complete ingestion pipeline comparing the 2024 historical baseline raster against the 2025 current scene for the entire Angat watershed (4232 × 3049 pixels, 10m resolution):
+
+```
+Historical: backend/ml/data/raw/angat_sentinel-2_2024-01-01_2024-12-31.tif (105 MB)
+Current:    backend/ml/data/raw/angat_sentinel-2_2025-01-01_2025-12-31.tif (106 MB)
+```
+
+### Verification Results
+
+1. **Derived Raster Products (Generated Sidecars)**:
+   - `angat_sentinel-2_2025-01-01_2025-12-31.tif.ndvi.tif`: 4232 × 3049, 1 band, EPSG:32651, 34.3 MB
+   - `angat_sentinel-2_2025-01-01_2025-12-31.tif.change-map.tif`: 4232 × 3049, 1 band, EPSG:32651, 36.1 MB
+   - `angat_sentinel-2_2025-01-01_2025-12-31.tif.true-color.tif`: 4232 × 3049, 3 bands RGB, EPSG:32651, 66.4 MB
+
+2. **Candidate Evaluation & Model Scoring**:
+   - Initial rule-based candidate patches: **514 patches**
+   - Scored with `angat_rf_temporal.joblib` using calibrated threshold `0.840`:
+     - **Confirmed by BOTH layers (`detector_layer = BOTH`)**: **15 patches** (RF probability up to 1.000)
+     - Top confirmed events:
+       - Event 1: `layer=both`, `confidence=1.000`, `hectares=0.99 ha`, `delta_ndvi=-0.524`
+       - Event 2: `layer=both`, `confidence=0.995`, `hectares=0.30 ha`, `delta_ndvi=-0.290`
+       - Event 3: `layer=both`, `confidence=0.980`, `hectares=0.54 ha`, `delta_ndvi=-0.355`
+       - Event 4: `layer=both`, `confidence=0.930`, `hectares=0.44 ha`, `delta_ndvi=-0.221`
+       - Event 5: `layer=both`, `confidence=0.930`, `hectares=0.26 ha`, `delta_ndvi=-0.355`
+
+3. **Database Persistence**:
+   - `NdviScene`: ID 1, `status = COMPLETE`, `source = sentinel-2`
+   - `DegradationEvent`: 100 persisted events (15 `BOTH`, 85 `RULE_BASED`)
+   - `Alert`: 100 correlated alerts generated with `severity = ELEVATED` (correlated with in-window Angat dam drop and Norzagaray flood report).
+
+4. **Regression Tests**:
+   - 58 / 58 passing across ML (`ml/tests/`) and backend (`backend/tests/`).
