@@ -49,6 +49,7 @@ LANDSAT_BAND_DEFAULT = {
 def _safe_divide(num: NDArrayF, den: NDArrayF, nodata: float = np.nan) -> NDArrayF:
     with np.errstate(divide="ignore", invalid="ignore"):
         out = np.where(den == 0, nodata, num / den)
+        out = np.where(~np.isfinite(out), nodata, out)
     return out.astype(np.float32, copy=False)
 
 
@@ -126,6 +127,7 @@ def compute_delta_ndvi(
     cur = current_ndvi.astype(np.float32, copy=False)
     hist = historical_ndvi.astype(np.float32, copy=False)
     delta = cur - hist
+    delta = np.where(~np.isfinite(cur) | ~np.isfinite(hist), np.nan, delta)
     return delta.astype(np.float32, copy=False)
 
 

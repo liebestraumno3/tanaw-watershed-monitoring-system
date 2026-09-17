@@ -32,17 +32,18 @@ def process_scene(
     delta_threshold: float = -0.15,
     min_pixel_area: int = 6,
     rf_model: Any | None = None,
-    rf_threshold: float = 0.5,
+    rf_threshold: float = 0.840,
 ) -> dict[str, Any]:
     """Mask a scene, compute NDVI/features, and produce rule-based candidates."""
     ndvi = cloud_masked_ndvi(scene_stack, qa_mask)
     historical_ndvi = None
     delta_ndvi = None
     if historical_stack is not None:
+        from detectors.random_forest.features import compute_delta_ndvi
         historical_ndvi = cloud_masked_ndvi(
             historical_stack, np.zeros(historical_stack.shape[1:], dtype=bool)
         )
-        delta_ndvi = ndvi - historical_ndvi
+        delta_ndvi = compute_delta_ndvi(ndvi, historical_ndvi)
 
     candidates = detect(
         ndvi,

@@ -21,3 +21,4 @@ ml/data/raw/
 *.tiff
 backend/ml/data/raw/
 .geminiignore
+scratch/

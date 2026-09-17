@@ -26,7 +26,7 @@ def score_model(
     model: Any,
     features: pd.DataFrame,
     *,
-    threshold: float = 0.5,
+    threshold: float = 0.840,
 ) -> pd.DataFrame:
     """Add RF probability and review-only prediction columns to model features."""
     if not 0.0 <= threshold <= 1.0:

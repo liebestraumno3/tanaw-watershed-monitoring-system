@@ -13,6 +13,19 @@ SENTINEL2_BANDS = ["B2", "B3", "B4", "B8", "B11", "B12"]
 MODEL_FEATURE_COLUMNS = [*SENTINEL2_BANDS, "ndvi", "ndwi", "ndmi"]
 FEATURE_CONTRACT_VERSION = "sentinel2-sr-v1"
 
+TEMPORAL_FEATURE_COLUMNS = [
+    "delta_ndvi",
+    "delta_swir1",
+    "delta_swir2",
+    "delta_red",
+    "delta_nir",
+    "delta_ndmi",
+    "ndvi",
+    "ndwi",
+    "ndmi",
+]
+TEMPORAL_FEATURE_CONTRACT_VERSION = "sentinel2-change-v1"
+
 
 def validate_model_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Return model columns in contract order or raise a descriptive error."""
@@ -22,6 +35,17 @@ def validate_model_features(frame: pd.DataFrame) -> pd.DataFrame:
     features = frame[MODEL_FEATURE_COLUMNS].apply(pd.to_numeric, errors="coerce")
     if not np.isfinite(features.to_numpy(dtype=float)).all():
         raise ValueError("model features contain non-finite values")
+    return features.astype(np.float32)
+
+
+def validate_temporal_features(frame: pd.DataFrame) -> pd.DataFrame:
+    """Return temporal change columns in exact contract order or raise a descriptive error."""
+    missing = set(TEMPORAL_FEATURE_COLUMNS) - set(frame.columns)
+    if missing:
+        raise ValueError(f"temporal model features missing columns: {sorted(missing)}")
+    features = frame[TEMPORAL_FEATURE_COLUMNS].apply(pd.to_numeric, errors="coerce")
+    if not np.isfinite(features.to_numpy(dtype=float)).all():
+        raise ValueError("temporal model features contain non-finite values")
     return features.astype(np.float32)
 
 
