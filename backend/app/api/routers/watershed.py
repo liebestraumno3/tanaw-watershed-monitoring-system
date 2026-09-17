@@ -23,7 +23,15 @@ def get_boundary(
             raise HTTPException(status_code=404, detail="Watershed boundary not seeded yet")
         _cache["boundary"] = boundary
     boundary = _cache["boundary"]
+    import json
     from shapely.geometry import mapping
+
+    raw_muns = boundary.municipality
+    if isinstance(raw_muns, str):
+        try:
+            raw_muns = json.loads(raw_muns)
+        except Exception:
+            raw_muns = [raw_muns]
 
     return WatershedBoundaryOut(
         id=boundary.id,
@@ -31,6 +39,6 @@ def get_boundary(
         proclamation_ref=boundary.proclamation_ref,
         municipality=[
             value.value if hasattr(value, "value") else str(value)
-            for value in boundary.municipality
+            for value in raw_muns
         ],
     )
