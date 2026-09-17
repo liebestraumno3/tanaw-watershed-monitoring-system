@@ -16,7 +16,7 @@ def _bool(name: str, default: bool = False) -> bool:
 class Settings:
     environment: str = os.getenv("ENVIRONMENT", "development").lower()
     database_url: str = os.getenv("DATABASE_URL", "")
-    jwt_secret: str = os.getenv("JWT_SECRET", "")
+    jwt_secret: str = os.getenv("JWT_SECRET", "tanaw-local-development-secret-key-32-chars")
     jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
     jwt_expire_minutes: int = int(os.getenv("JWT_EXPIRE_MINUTES", "480"))
     cors_origins: tuple[str, ...] = tuple(
