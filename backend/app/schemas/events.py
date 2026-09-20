@@ -18,14 +18,33 @@ class EventListItem(BaseModel):
         from_attributes = True
 
 
+import json
+from pydantic import field_validator
+
+
 class CorrelatedAlert(BaseModel):
     id: int
     municipality: str
     severity: str
     generated_at: datetime
-    correlated_dam_ids: List[int]
-    correlated_flood_ids: List[int]
+    correlated_dam_ids: List[int] = []
+    correlated_flood_ids: List[int] = []
     status: str
+
+    @field_validator("correlated_dam_ids", "correlated_flood_ids", mode="before")
+    @classmethod
+    def parse_json_list(cls, v):
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except Exception:
+                return []
+        return v or []
+
+    @field_validator("municipality", "severity", "status", mode="before")
+    @classmethod
+    def parse_enum_str(cls, v):
+        return v.value if hasattr(v, "value") else str(v)
 
     class Config:
         from_attributes = True

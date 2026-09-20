@@ -32,11 +32,15 @@ def _to_ewkb(val):
     if val is None:
         return None
     from shapely import wkb, wkt
-    s = val.decode("utf-8") if isinstance(val, bytes) else str(val)
-    if s.startswith("SRID="):
-        s = s.split(";", 1)[1]
-    geom = wkt.loads(s)
-    return wkb.dumps(geom, srid=4326)
+    try:
+        s = val.decode("utf-8") if isinstance(val, bytes) else str(val)
+        if s.startswith("SRID="):
+            s = s.split(";", 1)[1]
+        geom = wkt.loads(s)
+        return wkb.dumps(geom, srid=4326)
+    except Exception as e:
+        print(f"ERROR IN _to_ewkb: val={val!r}, exc={e!r}")
+        raise
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args)

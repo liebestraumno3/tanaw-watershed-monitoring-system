@@ -22,7 +22,6 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import StratifiedGroupKFold
 
-# Ensure ml/ is on sys.path
 ML_ROOT = Path(__file__).resolve().parent
 if str(ML_ROOT) not in sys.path:
     sys.path.insert(0, str(ML_ROOT))
@@ -61,12 +60,10 @@ def main() -> None:
     print("TANAW MODEL CALIBRATION: ANGAT NEGATIVE CONTROL & THRESHOLD OPTIMIZATION")
     print("=" * 80)
 
-    # 1. Load Data
     frame = pd.read_csv(csv_path)
     validate_model_features(frame)
     print(f"Loaded dataset: {csv_path} ({len(frame)} total rows)")
 
-    # Replicate exact split logic from train_labeled_model.py
     training = frame[frame["dataset"] == "train"].copy()
     target = training["label"].astype(int)
     groups = training["clearing_id"].astype(str)
@@ -83,18 +80,15 @@ def main() -> None:
     print(f"Held-out validation rows: {len(val_frame)} ({val_frame['clearing_id'].nunique()} groups)")
     print(f"Angat test negative rows: {len(angat_frame)}")
 
-    # 2. Load trained model
     model = joblib.load(model_path)
     print(f"Loaded model artifact: {model_path}")
 
-    # Predict probabilities
     val_probs = model.predict_proba(val_frame[MODEL_FEATURE_COLUMNS])[:, 1]
     val_labels = val_frame["label"].to_numpy().astype(int)
 
     angat_probs = model.predict_proba(angat_frame[MODEL_FEATURE_COLUMNS])[:, 1]
     angat_labels = angat_frame["label"].to_numpy().astype(int)
 
-    # Verify baseline metrics
     m_baseline_50 = compute_metrics(val_labels, val_probs, 0.50)
     m_baseline_185 = compute_metrics(val_labels, val_probs, 0.185)
 
@@ -105,7 +99,6 @@ def main() -> None:
     print(f"Threshold 0.500: Val Acc={m_baseline_50['accuracy']:.4f}, Prec={m_baseline_50['precision']:.4f}, Rec={m_baseline_50['recall']:.4f}, F1={m_baseline_50['f1']:.4f} | Angat FP={angat_fp_50}/101 ({angat_fp_50/101*100:.2f}%)")
     print(f"Threshold 0.185: Val Acc={m_baseline_185['accuracy']:.4f}, Prec={m_baseline_185['precision']:.4f}, Rec={m_baseline_185['recall']:.4f}, F1={m_baseline_185['f1']:.4f} | Angat FP={angat_fp_185}/101 ({angat_fp_185/101*100:.2f}%)")
 
-    # 3. Threshold Sweep: 0.40 to 0.98, step size 0.01
     thresholds = np.arange(0.40, 0.9801, 0.01)
     sweep_results = []
 
@@ -130,7 +123,6 @@ def main() -> None:
 
     sweep_df = pd.DataFrame(sweep_results)
 
-    # Filter for Angat FPR <= 0.02 (<= 2 false positives out of 101)
     eligible = sweep_df[sweep_df["angat_fp"] <= 2]
 
     if eligible.empty:
@@ -138,8 +130,6 @@ def main() -> None:
         best_candidate = sweep_df.sort_values(by=["angat_fp", "val_f1"], ascending=[True, False]).iloc[0]
         optimal_th = best_candidate["threshold"]
     else:
-        # Among eligible (FP <= 2), choose threshold that maximizes validation F1
-        # (which typically preserves the maximum recall while strictly meeting the FPR constraint)
         best_candidate = eligible.sort_values(by=["val_f1", "val_acc", "val_rec"], ascending=[False, False, False]).iloc[0]
         optimal_th = best_candidate["threshold"]
 
@@ -157,7 +147,6 @@ def main() -> None:
     print(f"Validation Confusion Matrix (TN, FP, FN, TP): {opt_m['tn']}, {opt_m['fp']}, {opt_m['fn']}, {opt_m['tp']}")
     print("=" * 80)
 
-    # 4. Markdown Comparison Table
     print("\n### Threshold Comparison Table\n")
     print("| Metric | Previous Tuned (0.185) | Default (0.500) | High-Precision Calibrated (" + f"{optimal_th:.3f}" + ") | Target Requirement |")
     print("| :--- | :--- | :--- | :--- | :--- |")
@@ -170,7 +159,6 @@ def main() -> None:
     print(f"| **Clearing F1-Score** | {m_baseline_185['f1']*100:.2f}% | {m_baseline_50['f1']*100:.2f}% | **{opt_m['f1']*100:.2f}%** | Viable |")
     print(f"| **Val Confusion Matrix (TN / FP / FN / TP)** | {m_baseline_185['tn']} / {m_baseline_185['fp']} / {m_baseline_185['fn']} / {m_baseline_185['tp']} | {m_baseline_50['tn']} / {m_baseline_50['fp']} / {m_baseline_50['fn']} / {m_baseline_50['tp']} | **{opt_m['tn']} / {opt_m['fp']} / {opt_m['fn']} / {opt_m['tp']}** | - |")
 
-    # 5. Inspect False Positives & Borderline Angat Points
     print("\n" + "=" * 80)
     print("TOP HIGHEST-PROBABILITY ANGAT NEGATIVE SAMPLES (BORDERLINE / FALSE POSITIVES)")
     print("=" * 80)
@@ -197,7 +185,6 @@ def main() -> None:
         print(f"  Bands:       B2(Blue)={row['B2']:.4f}, B3(Green)={row['B3']:.4f}, B4(Red)={row['B4']:.4f}, B8(NIR)={row['B8']:.4f}, B11(SWIR1)={row['B11']:.4f}, B12(SWIR2)={row['B12']:.4f}")
         print("-" * 60)
 
-    # 6. Verdict
     acc_met = opt_m["accuracy"] >= 0.80
     fpr_met = opt_angat_fpr <= 0.02
 
