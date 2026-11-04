@@ -20,6 +20,18 @@ def initialize_earth_engine(
     scheduled ingestion should provide both ``GEE_SERVICE_ACCOUNT_EMAIL`` and
     ``GEE_SERVICE_ACCOUNT_JSON_PATH``. No credentials are stored in source.
     """
+    env_key_path = os.getenv("GEE_SERVICE_ACCOUNT_JSON_PATH", "").strip()
+    key_path = env_key_path if env_key_path else service_account_json_path
+    if isinstance(key_path, str) and not key_path.strip():
+        key_path = None
+
+    is_production = os.getenv("ENVIRONMENT", "").strip().lower() == "production"
+    if is_production and not key_path:
+        raise GeeAuthenticationError(
+            "GEE_SERVICE_ACCOUNT_JSON_PATH is required in production mode; "
+            "ambient credential crawling and unauthenticated fallback are disabled."
+        )
+
     try:
         import ee
     except ImportError as exc:
@@ -27,7 +39,6 @@ def initialize_earth_engine(
             "earthengine-api is not installed; install ml/requirements.txt"
         ) from exc
 
-    key_path = service_account_json_path or os.getenv("GEE_SERVICE_ACCOUNT_JSON_PATH")
     email = os.getenv("GEE_SERVICE_ACCOUNT_EMAIL")
     project_name = project or os.getenv("GEE_PROJECT")
 

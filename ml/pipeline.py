@@ -13,11 +13,19 @@ from numpy.typing import NDArray
 
 try:
     from .detectors.rule_based import detect
-    from .feature_contract import raster_model_features
+    from .feature_contract import (
+        TEMPORAL_FEATURE_COLUMNS,
+        raster_model_features,
+        raster_temporal_features,
+    )
     from .ndvi.compute import cloud_masked_ndvi
 except ImportError:
     from detectors.rule_based import detect
-    from feature_contract import raster_model_features
+    from feature_contract import (
+        TEMPORAL_FEATURE_COLUMNS,
+        raster_model_features,
+        raster_temporal_features,
+    )
     from ndvi.compute import cloud_masked_ndvi
 
 
@@ -52,11 +60,33 @@ def process_scene(
         delta_threshold=delta_threshold,
         min_pixel_area=min_pixel_area,
     )
-    features = raster_model_features(
-        scene_stack,
-        qa_mask=qa_mask,
-        historical_stack=historical_stack,
+
+    feature_names = getattr(rf_model, "feature_names_in_", None)
+    contract_ver = (
+        getattr(rf_model, "feature_contract_version", None)
+        or getattr(rf_model, "contract_version", None)
     )
+    is_temporal_model = False
+    if rf_model is not None:
+        if feature_names is not None:
+            feature_set = set(feature_names)
+            if "delta_ndvi" in feature_set or set(TEMPORAL_FEATURE_COLUMNS).issubset(feature_set) or len(feature_names) == 22:
+                is_temporal_model = True
+        elif contract_ver == "sentinel2-change-v1" or getattr(rf_model, "n_features_in_", None) == 22:
+            is_temporal_model = True
+
+    if is_temporal_model and historical_stack is not None:
+        features = raster_temporal_features(
+            scene_stack,
+            historical_stack,
+            qa_mask=qa_mask,
+        )
+    else:
+        features = raster_model_features(
+            scene_stack,
+            qa_mask=qa_mask,
+            historical_stack=historical_stack,
+        )
     rf_scores = None
     if rf_model is not None:
         try:

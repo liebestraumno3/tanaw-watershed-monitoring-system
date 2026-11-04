@@ -2,19 +2,19 @@
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import Iterable, Sequence
 
 from geoalchemy2.shape import from_shape
 from shapely import wkt
 from sqlalchemy.orm import Session
 
-from app.core.enums import DetectorLayer, EventStatus, ProcessingStatus
+from app.core.enums import DetectorLayer, EventStatus, Municipality, ProcessingStatus
 from app.models.models import DegradationEvent, NdviScene
 
 
 def _ensure_ml_importable() -> None:
     import sys
-    from pathlib import Path
 
     candidates = [Path("/ml"), Path(__file__).resolve().parents[3] / "ml"]
     for candidate in candidates:
@@ -26,7 +26,7 @@ def _ensure_ml_importable() -> None:
 def _load_temporal_rf_model(model_path: str | Path | None = None):
     """Load the calibrated Random Forest temporal model artifact."""
     import joblib
-    from pathlib import Path
+
 
     if model_path is not None:
         p = Path(model_path)
@@ -383,7 +383,6 @@ def persist_scene_result(
             if correlate_alerts:
                 try:
                     from app.services.correlation import correlate_event
-                    from app.core.enums import Municipality
                     correlate_event(db, event, Municipality.NORZAGARAY)
                 except Exception:
                     # Allow graceful degradation if correlation lookups fail

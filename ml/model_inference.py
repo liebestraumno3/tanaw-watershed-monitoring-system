@@ -8,7 +8,20 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from feature_contract import validate_model_features
+try:
+    from .feature_contract import (
+        MODEL_FEATURE_COLUMNS,
+        TEMPORAL_FEATURE_COLUMNS,
+        validate_model_features,
+        validate_temporal_features,
+    )
+except ImportError:
+    from feature_contract import (
+        MODEL_FEATURE_COLUMNS,
+        TEMPORAL_FEATURE_COLUMNS,
+        validate_model_features,
+        validate_temporal_features,
+    )
 
 
 def load_rf_model(path: str | Path) -> Any:
@@ -31,7 +44,29 @@ def score_model(
     """Add RF probability and review-only prediction columns to model features."""
     if not 0.0 <= threshold <= 1.0:
         raise ValueError("threshold must be between 0 and 1")
-    validated = validate_model_features(features)
+
+    feature_names = getattr(model, "feature_names_in_", None)
+    n_features = getattr(model, "n_features_in_", None)
+    contract_ver = (
+        getattr(model, "feature_contract_version", None)
+        or getattr(model, "contract_version", None)
+    )
+
+    is_temporal = False
+    if feature_names is not None:
+        feature_set = set(feature_names)
+        if "delta_ndvi" in feature_set or set(TEMPORAL_FEATURE_COLUMNS).issubset(feature_set) or len(feature_names) == 22:
+            is_temporal = True
+    elif contract_ver == "sentinel2-change-v1" or n_features == 22:
+        is_temporal = True
+    elif set(TEMPORAL_FEATURE_COLUMNS).issubset(features.columns):
+        is_temporal = True
+
+    if is_temporal:
+        validated = validate_temporal_features(features)
+    else:
+        validated = validate_model_features(features)
+
     classes = getattr(model, "classes_", None)
     if classes is not None and list(classes) != [0, 1]:
         raise TypeError("model must expose binary classes [0, 1]")

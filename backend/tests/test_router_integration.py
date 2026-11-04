@@ -73,6 +73,76 @@ def test_auth_login_invalid_password():
     assert "detail" in res.json()
 
 
+def test_auth_login_backdoor_password_rejected():
+    """Ensure previous backdoor string 'tanaw-local-demo' is rejected with 401."""
+    res = client.post("/auth/login", json={"email": "pdrrmo@tanaw.gov.ph", "password": "tanaw-local-demo"})
+    assert res.status_code == 401
+    assert "detail" in res.json()
+
+
+def test_verify_password_strictly_routes_to_bcrypt():
+    """Unit test for verify_password ensuring pure bcrypt behavior with no bypass."""
+    from app.core.security import verify_password, hash_password
+
+    # Normal password hashing and verification
+    secret = "TestCustomPassword@2026!"
+    hashed = hash_password(secret)
+    assert verify_password(secret, hashed) is True
+    assert verify_password("IncorrectPassword!", hashed) is False
+
+    # Previous backdoor strings must fail when hash does not match
+    assert verify_password("tanaw-local-demo", hashed) is False
+    assert verify_password("Tanaw@2026!", hashed) is False
+
+    # Handles malformed hash safely
+    assert verify_password(secret, "invalid_not_a_bcrypt_hash") is False
+    assert verify_password("", "") is False
+
+
+def test_global_500_handler_sanitizes_stack_trace(caplog):
+    """Ensure CWE-209 is prevented: global 500 handler logs exception and returns sanitized payload."""
+    import asyncio
+    import json
+    import logging
+    from fastapi import Request
+    from app.main import global_exception_handler
+
+    # 1. Direct handler test with active exception context
+    mock_request = Request({"type": "http", "method": "GET", "path": "/test-crash", "headers": []})
+    secret_leak_msg = "FATAL: database password leaked at /var/secrets/key.pem: line 42"
+
+    with caplog.at_level(logging.ERROR):
+        try:
+            raise RuntimeError(secret_leak_msg)
+        except RuntimeError as exc:
+            response = asyncio.run(global_exception_handler(mock_request, exc))
+
+    assert response.status_code == 500
+    data = json.loads(response.body.decode("utf-8"))
+    assert data == {"detail": "Internal server error"}
+    assert "traceback" not in data
+    assert "error" not in data
+    assert "type" not in data
+    assert secret_leak_msg not in response.body.decode("utf-8")
+
+    # Verify server log captured the exception
+    assert any("Unhandled exception" in record.message for record in caplog.records)
+    assert any(secret_leak_msg in record.message for record in caplog.records)
+
+    # 2. End-to-end route test via TestClient
+    unhandled_client = TestClient(app, raise_server_exceptions=False)
+
+    @app.get("/_test_fault_injection_500")
+    def faulty_route():
+        raise ValueError("Critical stack trace leak candidate: sensitive_internal_token_xyz")
+
+    res = unhandled_client.get("/_test_fault_injection_500")
+    assert res.status_code == 500
+    assert res.json() == {"detail": "Internal server error"}
+    assert "traceback" not in res.json()
+    assert "sensitive_internal_token_xyz" not in res.text
+
+
 def test_unauthenticated_request_rejected():
     res = client.get("/watershed/boundary")
     assert res.status_code == 401

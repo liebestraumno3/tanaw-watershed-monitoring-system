@@ -513,6 +513,28 @@ class TestPipelineAndModelUtilities:
         with pytest.raises(ValueError, match="at least two classes"):
             train_random_forest(pd.DataFrame({"ndvi": [0.2, 0.3]}), [1, 1])
 
+    def test_process_scene_with_temporal_rf_model(self):
+        from model_inference import load_rf_model
+        from pipeline import build_mock_scene, process_scene
+
+        current, historical, qa_mask = build_mock_scene()
+        model_path = os.path.join(_ML_ROOT, "data", "models", "angat_rf_temporal.joblib")
+        model = load_rf_model(model_path)
+
+        result = process_scene(
+            current,
+            qa_mask,
+            historical_stack=historical,
+            rf_model=model,
+            rf_threshold=0.84,
+        )
+
+        assert result["rf_scores"] is not None
+        assert result["rf_scores"].shape == (1024, 2)
+        assert list(result["rf_scores"].columns) == ["rf_probability", "rf_prediction"]
+        assert result["rf_scores"]["rf_probability"].between(0.0, 1.0).all()
+        assert set(result["rf_scores"]["rf_prediction"].unique()).issubset({0, 1})
+
 
 class TestSceneDownloadFallback:
     def test_empty_sentinel_collection_falls_back_to_landsat(self, tmp_path, monkeypatch):
@@ -658,3 +680,34 @@ class _FakeResponse:
 
     def read(self):
         return self.payload
+
+
+class TestGeeAuthSecurity:
+    def test_gee_auth_production_mode_requires_key_path(self, monkeypatch):
+        from ingestion.gee_auth import GeeAuthenticationError, initialize_earth_engine
+
+        monkeypatch.setenv("ENVIRONMENT", "production")
+        monkeypatch.delenv("GEE_SERVICE_ACCOUNT_JSON_PATH", raising=False)
+
+        with pytest.raises(GeeAuthenticationError, match="GEE_SERVICE_ACCOUNT_JSON_PATH is required in production"):
+            initialize_earth_engine()
+
+    def test_gee_auth_env_var_prioritized_over_parameter(self, monkeypatch, tmp_path):
+        from ingestion.gee_auth import GeeAuthenticationError, initialize_earth_engine
+
+        monkeypatch.setenv("ENVIRONMENT", "development")
+        dummy_env_key = tmp_path / "env_key.json"
+        monkeypatch.setenv("GEE_SERVICE_ACCOUNT_JSON_PATH", str(dummy_env_key))
+        with pytest.raises(GeeAuthenticationError, match="GEE service-account key does not exist:"):
+            initialize_earth_engine(service_account_json_path="some_param_path.json")
+
+    def test_gee_auth_missing_email_with_key_raises(self, monkeypatch, tmp_path):
+        from ingestion.gee_auth import GeeAuthenticationError, initialize_earth_engine
+
+        key_file = tmp_path / "service_key.json"
+        key_file.write_text("{}", encoding="utf-8")
+        monkeypatch.setenv("GEE_SERVICE_ACCOUNT_JSON_PATH", str(key_file))
+        monkeypatch.delenv("GEE_SERVICE_ACCOUNT_EMAIL", raising=False)
+
+        with pytest.raises(GeeAuthenticationError, match="GEE_SERVICE_ACCOUNT_EMAIL is required"):
+            initialize_earth_engine()

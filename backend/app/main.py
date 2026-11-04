@@ -1,5 +1,9 @@
-from fastapi import FastAPI, HTTPException
+import logging
+import traceback
+
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 from app.core.config import settings
@@ -15,6 +19,9 @@ from app.api.routers import (
     scenes,
 )
 from app.api.routers import dashboard, imagery, notifications, public
+
+logger = logging.getLogger(__name__)
+
 
 app = FastAPI(
     title="TANAW API",
@@ -44,16 +51,12 @@ app.include_router(imagery.router, prefix="/imagery", tags=["imagery"])
 app.include_router(notifications.router, prefix="/notifications", tags=["notifications"])
 app.include_router(public.router, prefix="/public", tags=["public"])
 
-from fastapi.responses import JSONResponse
-import traceback
-
 @app.exception_handler(Exception)
-async def global_exception_handler(request, exc):
-    tb = traceback.format_exc()
-    print("UNHANDLED EXCEPTION:\n", tb)
+async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    logger.error("Unhandled exception: %s", traceback.format_exc())
     return JSONResponse(
         status_code=500,
-        content={"error": str(exc), "type": type(exc).__name__, "traceback": tb.split("\n")},
+        content={"detail": "Internal server error"},
     )
 
 

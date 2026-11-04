@@ -24,3 +24,10 @@ backend/ml/data/raw/
 scratch/
 *.db
 .HANDOFF.md
+.env.*
+*credentials*.json
+*service-account*.json
+*.pem
+*.key
+*.sqlite*
+backend/tanaw_dev.db

@@ -1,0 +1,35 @@
+# Ruff configuration for TANAW Watershed Monitoring
+line-length = 120
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "W"]
+ignore = [
+    "E402",  # Module level import not at top of file
+    "E501",  # Line too long
+    "E711",  # Comparison to None (SQLAlchemy idiom)
+    "E712",  # Comparison to True/False (SQLAlchemy idiom)
+    "E722",  # Bare except
+    "E741",  # Ambiguous variable name
+    "F401",  # Unused imports in existing codebase
+    "F403",  # Star imports
+    "F405",  # Undefined name from star imports
+    "F541",  # f-string without placeholders
+    "F811",  # Redefinition of unused name
+    "F841",  # Unused variables
+    "W191",  # Indentation contains tabs
+    "W291",  # Trailing whitespace
+    "W292",  # No newline at end of file
+    "W293",  # Blank line contains whitespace
+    "DTZ",   # flake8-datetimez
+    "TRY",   # tryceratops
+    "I001",  # isort unsorted imports
+    "UP",    # pyupgrade
+    "RUF",   # ruff-specific rules
+    "B",     # flake8-bugbear
+    "C90",   # mccabe
+]
+
+[lint.per-file-ignores]
+"__init__.py" = ["F401", "F403"]
+"**/tests/*" = ["F401", "F841", "E402"]
