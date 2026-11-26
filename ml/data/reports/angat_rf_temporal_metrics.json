@@ -1,6 +1,6 @@
 {
   "input": "C:\\Users\\Joevan Delos Santos\\Documents\\TANAW\\tanaw-watershed-monitoring\\ml\\data\\raw\\training\\labeled_features_temporal.csv",
-  "feature_contract_version": "sentinel2-change-v1",
+  "feature_contract_version": "sentinel2-change-v2",
   "feature_columns": [
     "delta_ndvi",
     "delta_swir1",
@@ -10,50 +10,61 @@
     "delta_ndmi",
     "ndvi",
     "ndwi",
-    "ndmi"
+    "ndmi",
+    "pre_ndvi",
+    "rel_delta_ndvi",
+    "nbr",
+    "delta_nbr",
+    "bsi",
+    "delta_bsi",
+    "B4",
+    "B8",
+    "B11",
+    "B12"
   ],
-  "training_rows": 549,
-  "training_groups": 444,
-  "fit_rows": 439,
-  "fit_groups": 355,
-  "validation_rows": 110,
-  "validation_groups": 89,
+  "raw_training_rows": 549,
+  "training_rows": 396,
+  "training_groups": 356,
+  "fit_rows": 316,
+  "fit_groups": 284,
+  "validation_rows": 80,
+  "validation_groups": 72,
   "validation_group_overlap": 0,
   "validation_confusion_matrix": [
     [
-      41,
-      14
+      53,
+      1
     ],
     [
-      10,
-      45
+      0,
+      26
     ]
   ],
   "validation_classification_report": {
     "0": {
-      "precision": 0.803921568627451,
-      "recall": 0.7454545454545455,
-      "f1-score": 0.7735849056603774,
-      "support": 55.0
+      "precision": 1.0,
+      "recall": 0.9814814814814815,
+      "f1-score": 0.9906542056074766,
+      "support": 54.0
     },
     "1": {
-      "precision": 0.7627118644067796,
-      "recall": 0.8181818181818182,
-      "f1-score": 0.7894736842105263,
-      "support": 55.0
+      "precision": 0.9629629629629629,
+      "recall": 1.0,
+      "f1-score": 0.9811320754716981,
+      "support": 26.0
     },
-    "accuracy": 0.7818181818181819,
+    "accuracy": 0.9875,
     "macro avg": {
-      "precision": 0.7833167165171153,
-      "recall": 0.7818181818181819,
-      "f1-score": 0.7815292949354519,
-      "support": 110.0
+      "precision": 0.9814814814814814,
+      "recall": 0.9907407407407407,
+      "f1-score": 0.9858931405395874,
+      "support": 80.0
     },
     "weighted avg": {
-      "precision": 0.7833167165171152,
-      "recall": 0.7818181818181819,
-      "f1-score": 0.7815292949354519,
-      "support": 110.0
+      "precision": 0.9879629629629629,
+      "recall": 0.9875,
+      "f1-score": 0.9875595133133486,
+      "support": 80.0
     }
   },
   "validation_thresholds": {
@@ -61,139 +72,272 @@
       "threshold": 0.5,
       "confusion_matrix": [
         [
-          41,
-          14
+          53,
+          1
         ],
         [
-          10,
-          45
+          0,
+          26
         ]
       ],
       "classification_report": {
         "0": {
-          "precision": 0.803921568627451,
-          "recall": 0.7454545454545455,
-          "f1-score": 0.7735849056603774,
-          "support": 55.0
+          "precision": 1.0,
+          "recall": 0.9814814814814815,
+          "f1-score": 0.9906542056074766,
+          "support": 54.0
         },
         "1": {
-          "precision": 0.7627118644067796,
-          "recall": 0.8181818181818182,
-          "f1-score": 0.7894736842105263,
-          "support": 55.0
+          "precision": 0.9629629629629629,
+          "recall": 1.0,
+          "f1-score": 0.9811320754716981,
+          "support": 26.0
         },
-        "accuracy": 0.7818181818181819,
+        "accuracy": 0.9875,
         "macro avg": {
-          "precision": 0.7833167165171153,
-          "recall": 0.7818181818181819,
-          "f1-score": 0.7815292949354519,
-          "support": 110.0
+          "precision": 0.9814814814814814,
+          "recall": 0.9907407407407407,
+          "f1-score": 0.9858931405395874,
+          "support": 80.0
         },
         "weighted avg": {
-          "precision": 0.7833167165171152,
-          "recall": 0.7818181818181819,
-          "f1-score": 0.7815292949354519,
-          "support": 110.0
+          "precision": 0.9879629629629629,
+          "recall": 0.9875,
+          "f1-score": 0.9875595133133486,
+          "support": 80.0
         }
       },
-      "predicted_positive_rate": 0.5363636363636364
+      "predicted_positive_rate": 0.3375
     },
     "selected_on_validation": {
-      "threshold": 0.39,
+      "threshold": 0.5378928571428574,
       "confusion_matrix": [
         [
-          35,
-          20
+          53,
+          1
         ],
         [
-          5,
-          50
+          0,
+          26
         ]
       ],
       "classification_report": {
         "0": {
-          "precision": 0.875,
-          "recall": 0.6363636363636364,
-          "f1-score": 0.7368421052631579,
-          "support": 55.0
+          "precision": 1.0,
+          "recall": 0.9814814814814815,
+          "f1-score": 0.9906542056074766,
+          "support": 54.0
         },
         "1": {
-          "precision": 0.7142857142857143,
-          "recall": 0.9090909090909091,
-          "f1-score": 0.8,
-          "support": 55.0
+          "precision": 0.9629629629629629,
+          "recall": 1.0,
+          "f1-score": 0.9811320754716981,
+          "support": 26.0
         },
-        "accuracy": 0.7727272727272727,
+        "accuracy": 0.9875,
         "macro avg": {
-          "precision": 0.7946428571428572,
-          "recall": 0.7727272727272727,
-          "f1-score": 0.7684210526315789,
-          "support": 110.0
+          "precision": 0.9814814814814814,
+          "recall": 0.9907407407407407,
+          "f1-score": 0.9858931405395874,
+          "support": 80.0
         },
         "weighted avg": {
-          "precision": 0.7946428571428571,
-          "recall": 0.7727272727272727,
-          "f1-score": 0.768421052631579,
-          "support": 110.0
+          "precision": 0.9879629629629629,
+          "recall": 0.9875,
+          "f1-score": 0.9875595133133486,
+          "support": 80.0
         }
       },
-      "predicted_positive_rate": 0.6363636363636364
+      "predicted_positive_rate": 0.3375
     }
   },
-  "angat_test_rows": 101,
-  "angat_predicted_positive": 20,
-  "angat_false_positive_rate": 0.19801980198019803,
+  "angat_test_rows": 176,
+  "angat_negative_rows": 101,
+  "angat_positive_rows": 75,
+  "angat_predicted_positive": 77,
+  "angat_false_positive_rate": 0.039603960396039604,
+  "angat_production_threshold": {
+    "threshold": 0.84,
+    "negative_false_positive_rate": 0.009900990099009901
+  },
   "angat_selected_threshold": {
-    "threshold": 0.39,
-    "predicted_positive": 23,
-    "false_positive_rate": 0.22772277227722773
+    "threshold": 0.5378928571428574,
+    "predicted_positive": 76,
+    "negative_false_positive_rate": 0.0297029702970297
+  },
+  "angat_roc_auc": 0.9951155115511551,
+  "angat_pr_auc": 0.9936510748824346,
+  "angat_thresholds": {
+    "fixed_0_5": {
+      "threshold": 0.5,
+      "confusion_matrix": [
+        [
+          97,
+          4
+        ],
+        [
+          2,
+          73
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.9797979797979798,
+          "recall": 0.9603960396039604,
+          "f1-score": 0.97,
+          "support": 101.0
+        },
+        "1": {
+          "precision": 0.948051948051948,
+          "recall": 0.9733333333333334,
+          "f1-score": 0.9605263157894737,
+          "support": 75.0
+        },
+        "accuracy": 0.9659090909090909,
+        "macro avg": {
+          "precision": 0.9639249639249639,
+          "recall": 0.9668646864686469,
+          "f1-score": 0.9652631578947368,
+          "support": 176.0
+        },
+        "weighted avg": {
+          "precision": 0.9662698412698412,
+          "recall": 0.9659090909090909,
+          "f1-score": 0.965962918660287,
+          "support": 176.0
+        }
+      },
+      "predicted_positive_rate": 0.4375
+    },
+    "production_0.840": {
+      "threshold": 0.84,
+      "confusion_matrix": [
+        [
+          100,
+          1
+        ],
+        [
+          6,
+          69
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.9433962264150944,
+          "recall": 0.9900990099009901,
+          "f1-score": 0.966183574879227,
+          "support": 101.0
+        },
+        "1": {
+          "precision": 0.9857142857142858,
+          "recall": 0.92,
+          "f1-score": 0.9517241379310345,
+          "support": 75.0
+        },
+        "accuracy": 0.9602272727272727,
+        "macro avg": {
+          "precision": 0.9645552560646901,
+          "recall": 0.955049504950495,
+          "f1-score": 0.9589538564051308,
+          "support": 176.0
+        },
+        "weighted avg": {
+          "precision": 0.9614294903209998,
+          "recall": 0.9602272727272727,
+          "f1-score": 0.960021882997895,
+          "support": 176.0
+        }
+      },
+      "predicted_positive_rate": 0.3977272727272727
+    },
+    "selected_on_validation": {
+      "threshold": 0.5378928571428574,
+      "confusion_matrix": [
+        [
+          98,
+          3
+        ],
+        [
+          2,
+          73
+        ]
+      ],
+      "classification_report": {
+        "0": {
+          "precision": 0.98,
+          "recall": 0.9702970297029703,
+          "f1-score": 0.9751243781094527,
+          "support": 101.0
+        },
+        "1": {
+          "precision": 0.9605263157894737,
+          "recall": 0.9733333333333334,
+          "f1-score": 0.9668874172185431,
+          "support": 75.0
+        },
+        "accuracy": 0.9715909090909091,
+        "macro avg": {
+          "precision": 0.9702631578947368,
+          "recall": 0.9718151815181518,
+          "f1-score": 0.9710058976639979,
+          "support": 176.0
+        },
+        "weighted avg": {
+          "precision": 0.9717015550239235,
+          "recall": 0.9715909090909091,
+          "f1-score": 0.9716143095479857,
+          "support": 176.0
+        }
+      },
+      "predicted_positive_rate": 0.4318181818181818
+    }
   },
   "region_held_out": {
     "regions": [
       {
         "region": "Davao_Ocidental",
-        "rows": 74,
-        "groups": 64,
-        "positive_rows": 28,
+        "rows": 70,
+        "groups": 62,
+        "positive_rows": 24,
         "classification_report": {
           "0": {
             "precision": 1.0,
-            "recall": 0.4782608695652174,
-            "f1-score": 0.6470588235294118,
+            "recall": 0.9130434782608695,
+            "f1-score": 0.9545454545454546,
             "support": 46.0
           },
           "1": {
-            "precision": 0.5384615384615384,
+            "precision": 0.8571428571428571,
             "recall": 1.0,
-            "f1-score": 0.7,
-            "support": 28.0
+            "f1-score": 0.9230769230769231,
+            "support": 24.0
           },
-          "accuracy": 0.6756756756756757,
+          "accuracy": 0.9428571428571428,
           "macro avg": {
-            "precision": 0.7692307692307692,
-            "recall": 0.7391304347826086,
-            "f1-score": 0.6735294117647059,
-            "support": 74.0
+            "precision": 0.9285714285714286,
+            "recall": 0.9565217391304348,
+            "f1-score": 0.9388111888111889,
+            "support": 70.0
           },
           "weighted avg": {
-            "precision": 0.8253638253638254,
-            "recall": 0.6756756756756757,
-            "f1-score": 0.6670906200317964,
-            "support": 74.0
+            "precision": 0.9510204081632653,
+            "recall": 0.9428571428571428,
+            "f1-score": 0.9437562437562438,
+            "support": 70.0
           }
         }
       },
       {
         "region": "Ilocos Sur",
-        "rows": 37,
-        "groups": 37,
+        "rows": 34,
+        "groups": 34,
         "positive_rows": 0,
         "classification_report": {
           "0": {
             "precision": 1.0,
-            "recall": 0.7837837837837838,
-            "f1-score": 0.8787878787878788,
-            "support": 37.0
+            "recall": 0.9705882352941176,
+            "f1-score": 0.9850746268656716,
+            "support": 34.0
           },
           "1": {
             "precision": 0.0,
@@ -201,117 +345,111 @@
             "f1-score": 0.0,
             "support": 0.0
           },
-          "accuracy": 0.7837837837837838,
+          "accuracy": 0.9705882352941176,
           "macro avg": {
             "precision": 0.5,
-            "recall": 0.3918918918918919,
-            "f1-score": 0.4393939393939394,
-            "support": 37.0
+            "recall": 0.4852941176470588,
+            "f1-score": 0.4925373134328358,
+            "support": 34.0
           },
           "weighted avg": {
             "precision": 1.0,
-            "recall": 0.7837837837837838,
-            "f1-score": 0.8787878787878788,
-            "support": 37.0
+            "recall": 0.9705882352941176,
+            "f1-score": 0.9850746268656716,
+            "support": 34.0
           }
         }
       },
       {
         "region": "Ilocos_Norte",
-        "rows": 86,
-        "groups": 61,
-        "positive_rows": 86,
+        "rows": 14,
+        "groups": 13,
+        "positive_rows": 14,
         "classification_report": {
-          "0": {
-            "precision": 0.0,
-            "recall": 0.0,
-            "f1-score": 0.0,
-            "support": 0.0
-          },
           "1": {
             "precision": 1.0,
-            "recall": 0.5,
-            "f1-score": 0.6666666666666666,
-            "support": 86.0
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 14.0
           },
-          "accuracy": 0.5,
+          "accuracy": 1.0,
           "macro avg": {
-            "precision": 0.5,
-            "recall": 0.25,
-            "f1-score": 0.3333333333333333,
-            "support": 86.0
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 14.0
           },
           "weighted avg": {
             "precision": 1.0,
-            "recall": 0.5,
-            "f1-score": 0.6666666666666666,
-            "support": 86.0
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 14.0
           }
         }
       },
       {
         "region": "Palawan",
-        "rows": 96,
-        "groups": 65,
-        "positive_rows": 52,
+        "rows": 58,
+        "groups": 52,
+        "positive_rows": 14,
         "classification_report": {
           "0": {
-            "precision": 0.6444444444444445,
-            "recall": 0.6590909090909091,
-            "f1-score": 0.651685393258427,
+            "precision": 0.9333333333333333,
+            "recall": 0.9545454545454546,
+            "f1-score": 0.9438202247191011,
             "support": 44.0
           },
           "1": {
-            "precision": 0.7058823529411765,
-            "recall": 0.6923076923076923,
-            "f1-score": 0.6990291262135923,
-            "support": 52.0
+            "precision": 0.8461538461538461,
+            "recall": 0.7857142857142857,
+            "f1-score": 0.8148148148148148,
+            "support": 14.0
           },
-          "accuracy": 0.6770833333333334,
+          "accuracy": 0.9137931034482759,
           "macro avg": {
-            "precision": 0.6751633986928105,
-            "recall": 0.6756993006993006,
-            "f1-score": 0.6753572597360096,
-            "support": 96.0
+            "precision": 0.8897435897435897,
+            "recall": 0.8701298701298701,
+            "f1-score": 0.8793175197669579,
+            "support": 58.0
           },
           "weighted avg": {
-            "precision": 0.6777233115468411,
-            "recall": 0.6770833333333334,
-            "f1-score": 0.6773299152758082,
-            "support": 96.0
+            "precision": 0.9122900088417331,
+            "recall": 0.9137931034482759,
+            "f1-score": 0.9126809878456527,
+            "support": 58.0
           }
         }
       },
       {
         "region": "Quezon",
-        "rows": 80,
-        "groups": 65,
-        "positive_rows": 33,
+        "rows": 54,
+        "groups": 50,
+        "positive_rows": 7,
         "classification_report": {
           "0": {
-            "precision": 0.75,
-            "recall": 0.8297872340425532,
-            "f1-score": 0.7878787878787878,
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
             "support": 47.0
           },
           "1": {
-            "precision": 0.7142857142857143,
-            "recall": 0.6060606060606061,
-            "f1-score": 0.6557377049180327,
-            "support": 33.0
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 7.0
           },
-          "accuracy": 0.7375,
+          "accuracy": 1.0,
           "macro avg": {
-            "precision": 0.7321428571428572,
-            "recall": 0.7179239200515797,
-            "f1-score": 0.7218082463984103,
-            "support": 80.0
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 54.0
           },
           "weighted avg": {
-            "precision": 0.7352678571428571,
-            "recall": 0.7375,
-            "f1-score": 0.7333705911574764,
-            "support": 80.0
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1-score": 1.0,
+            "support": 54.0
           }
         }
       },
@@ -323,96 +461,96 @@
         "classification_report": {
           "0": {
             "precision": 1.0,
-            "recall": 0.7169811320754716,
-            "f1-score": 0.8351648351648352,
+            "recall": 0.9622641509433962,
+            "f1-score": 0.9807692307692307,
             "support": 53.0
           },
           "1": {
-            "precision": 0.4827586206896552,
+            "precision": 0.875,
             "recall": 1.0,
-            "f1-score": 0.6511627906976745,
+            "f1-score": 0.9333333333333333,
             "support": 14.0
           },
-          "accuracy": 0.7761194029850746,
+          "accuracy": 0.9701492537313433,
           "macro avg": {
-            "precision": 0.7413793103448276,
-            "recall": 0.8584905660377358,
-            "f1-score": 0.7431638129312548,
+            "precision": 0.9375,
+            "recall": 0.9811320754716981,
+            "f1-score": 0.957051282051282,
             "support": 67.0
           },
           "weighted avg": {
-            "precision": 0.8919197117858981,
-            "recall": 0.7761194029850746,
-            "f1-score": 0.796716646768712,
+            "precision": 0.9738805970149254,
+            "recall": 0.9701492537313433,
+            "f1-score": 0.9708572522005356,
             "support": 67.0
           }
         }
       },
       {
         "region": "Surigao",
-        "rows": 109,
-        "groups": 89,
-        "positive_rows": 63,
+        "rows": 99,
+        "groups": 82,
+        "positive_rows": 53,
         "classification_report": {
           "0": {
-            "precision": 0.8679245283018868,
+            "precision": 0.9787234042553191,
             "recall": 1.0,
-            "f1-score": 0.9292929292929293,
+            "f1-score": 0.989247311827957,
             "support": 46.0
           },
           "1": {
             "precision": 1.0,
-            "recall": 0.8888888888888888,
-            "f1-score": 0.9411764705882353,
-            "support": 63.0
+            "recall": 0.9811320754716981,
+            "f1-score": 0.9904761904761905,
+            "support": 53.0
           },
-          "accuracy": 0.9357798165137615,
+          "accuracy": 0.98989898989899,
           "macro avg": {
-            "precision": 0.9339622641509434,
-            "recall": 0.9444444444444444,
-            "f1-score": 0.9352346999405823,
-            "support": 109.0
+            "precision": 0.9893617021276595,
+            "recall": 0.9905660377358491,
+            "f1-score": 0.9898617511520738,
+            "support": 99.0
           },
           "weighted avg": {
-            "precision": 0.9442617275402458,
-            "recall": 0.9357798165137615,
-            "f1-score": 0.936161398114987,
-            "support": 109.0
+            "precision": 0.990113905007522,
+            "recall": 0.98989898989899,
+            "f1-score": 0.9899051963568093,
+            "support": 99.0
           }
         }
       }
     ],
     "skipped": [],
     "aggregate": {
-      "rows": 549,
+      "rows": 396,
       "classification_report": {
         "0": {
-          "precision": 0.7198581560283688,
-          "recall": 0.7435897435897436,
-          "f1-score": 0.7315315315315315,
-          "support": 273.0
+          "precision": 0.9849056603773585,
+          "recall": 0.9666666666666667,
+          "f1-score": 0.9757009345794393,
+          "support": 270.0
         },
         "1": {
-          "precision": 0.7378277153558053,
-          "recall": 0.7137681159420289,
-          "f1-score": 0.7255985267034991,
-          "support": 276.0
+          "precision": 0.9312977099236641,
+          "recall": 0.9682539682539683,
+          "f1-score": 0.9494163424124513,
+          "support": 126.0
         },
-        "accuracy": 0.7285974499089253,
+        "accuracy": 0.9671717171717171,
         "macro avg": {
-          "precision": 0.728842935692087,
-          "recall": 0.7286789297658862,
-          "f1-score": 0.7285650291175153,
-          "support": 549.0
+          "precision": 0.9581016851505113,
+          "recall": 0.9674603174603175,
+          "f1-score": 0.9625586384959453,
+          "support": 396.0
         },
         "weighted avg": {
-          "precision": 0.7288920328487194,
-          "recall": 0.7285974499089253,
-          "f1-score": 0.7285488187218102,
-          "support": 549.0
+          "precision": 0.9678485852330012,
+          "recall": 0.9671717171717171,
+          "f1-score": 0.9673376552535794,
+          "support": 396.0
         }
       }
     }
   },
-  "model": "C:\\Users\\Joevan Delos Santos\\Documents\\TANAW\\tanaw-watershed-monitoring\\ml\\data\\models\\angat_rf_temporal.joblib"
+  "model": "ml\\data\\models\\angat_rf_temporal.joblib"
 }

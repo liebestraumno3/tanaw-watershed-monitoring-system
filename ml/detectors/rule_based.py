@@ -28,11 +28,40 @@ from numpy.typing import NDArray
 NDArrayF = NDArray[np.floating]
 
 
-def _connected_components(mask: NDArray[np.bool_]) -> List[List[tuple[int, int]]]:
-    """Return a list of 4-connected pixel clusters (each a list of (r, c))."""
+def _connected_components(
+    mask: NDArray[np.bool_],
+    min_pixel_area: int = 1,
+) -> List[List[tuple[int, int]]]:
+    """Return 4-connected pixel clusters meeting ``min_pixel_area``."""
+    if not np.any(mask):
+        return []
+    try:
+        from scipy.ndimage import find_objects, label as ndimage_label
+
+        labeled, num_features = ndimage_label(mask)
+        if num_features == 0:
+            return []
+        counts = np.bincount(labeled.ravel())
+        slices = find_objects(labeled)
+        components: List[List[tuple[int, int]]] = []
+        for label_id in range(1, num_features + 1):
+            if counts[label_id] < min_pixel_area:
+                continue
+            slc = slices[label_id - 1]
+            if slc is None:
+                continue
+            r_off, c_off = slc[0].start, slc[1].start
+            local_coords = np.argwhere(labeled[slc] == label_id)
+            components.append(
+                [(int(r_off + r), int(c_off + c)) for r, c in local_coords]
+            )
+        return components
+    except ImportError:
+        pass
+
     rows, cols = mask.shape
     visited = np.zeros_like(mask, dtype=bool)
-    components: List[List[tuple[int, int]]] = []
+    components = []
     for r0 in range(rows):
         for c0 in range(cols):
             if not mask[r0, c0] or visited[r0, c0]:
@@ -54,7 +83,8 @@ def _connected_components(mask: NDArray[np.bool_]) -> List[List[tuple[int, int]]
                     ):
                         visited[nr, nc] = True
                         stack.append((nr, nc))
-            components.append(cluster)
+            if len(cluster) >= min_pixel_area:
+                components.append(cluster)
     return components
 
 
@@ -129,7 +159,7 @@ def detect(
         combined = low_ndvi
         flag_mask = low_ndvi
 
-    components = _connected_components(flag_mask)
+    components = _connected_components(flag_mask, min_pixel_area=min_pixel_area)
     ndvi_f = ndvi.astype(np.float32, copy=False)
     delta_f = delta_ndvi.astype(np.float32, copy=False) if delta_ndvi is not None else None
 
@@ -174,6 +204,7 @@ def detect(
 
         results.append({
             "bbox_row_col": (int(r0), int(c0), int(r1), int(c1)),
+            "pixel_coords": [(int(r), int(c)) for r, c in cluster],
             "ndvi_mean": float(np.float32(ndvi_mean)),
             "delta_ndvi_mean": float(np.float32(delta_mean)),
             "pixel_count": int(pixel_count),

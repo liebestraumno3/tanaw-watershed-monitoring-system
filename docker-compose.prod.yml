@@ -23,12 +23,21 @@ services:
       db:
         condition: service_healthy
     env_file:
-      - backend/.env
+      - path: backend/.env
+        required: false
     environment:
       ENVIRONMENT: production
       DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       ENABLE_MOCK_ML: "false"
       RASTER_STORAGE_ROOT: /var/lib/tanaw/rasters
+      RASTER_RETENTION_DAYS: ${RASTER_RETENTION_DAYS:-90}
+      SCAN_INTERVAL_DAYS: ${SCAN_INTERVAL_DAYS:-4}
+      JOB_STALE_TIMEOUT_MINUTES: ${JOB_STALE_TIMEOUT_MINUTES:-30}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-TANAW Administrator}
+      BOOTSTRAP_ADMIN_OFFICE: ${BOOTSTRAP_ADMIN_OFFICE:-pdrrmo}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
       GEE_SERVICE_ACCOUNT_JSON_PATH: /run/secrets/gee-key.json
     volumes:
       - tanaw-raster-data:/var/lib/tanaw/rasters
@@ -36,6 +45,48 @@ services:
     ports:
       - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:8000:8000"
     command: ["/app/entrypoint.sh"]
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ENABLE_MOCK_ML: "false"
+      RASTER_STORAGE_ROOT: /var/lib/tanaw/rasters
+      RASTER_RETENTION_DAYS: ${RASTER_RETENTION_DAYS:-90}
+      SCAN_INTERVAL_DAYS: ${SCAN_INTERVAL_DAYS:-4}
+      JOB_STALE_TIMEOUT_MINUTES: ${JOB_STALE_TIMEOUT_MINUTES:-30}
+      WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-15}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-TANAW Administrator}
+      BOOTSTRAP_ADMIN_OFFICE: ${BOOTSTRAP_ADMIN_OFFICE:-pdrrmo}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      GEE_SERVICE_ACCOUNT_JSON_PATH: /run/secrets/gee-key.json
+    volumes:
+      - tanaw-raster-data:/var/lib/tanaw/rasters
+      - ${GEE_SERVICE_ACCOUNT_JSON_PATH:?GEE_SERVICE_ACCOUNT_JSON_PATH is required}:/run/secrets/gee-key.json:ro
+    command: ["python", "-m", "app.worker"]
+
+  frontend:
+    build:
+      context: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:4200:80"
 
 volumes:
   tanaw-db-data:

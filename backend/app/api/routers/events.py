@@ -1,17 +1,24 @@
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session, joinedload
-from typing import Optional, List
+from pathlib import Path
+from typing import List, Optional
 
-from app.db.session import get_db
-from app.core.deps import get_current_user
-from app.core.authorization import require_event_access, require_reviewer
-from app.models.models import DegradationEvent, Alert, User, DamLevel, FloodReport
-from app.core.enums import Municipality, EventStatus, DetectorLayer
-from app.schemas.events import (
-    EventListItem, EventDetail, EventStatusUpdate,
-    DamCorrelationItem, FloodCorrelationItem,
-)
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import FileResponse
 from geoalchemy2.shape import to_shape
+from sqlalchemy.orm import Session, joinedload
+
+from app.core.authorization import require_event_access, require_reviewer
+from app.core.deps import get_current_user
+from app.core.enums import DetectorLayer, EventStatus
+from app.db.session import get_db
+from app.models.models import Alert, DamLevel, DegradationEvent, FloodReport, User
+from app.schemas.events import (
+    DamCorrelationItem,
+    EventDetail,
+    EventListItem,
+    EventStatusUpdate,
+    FloodCorrelationItem,
+)
+from app.services import raster_storage
 
 router = APIRouter()
 
@@ -43,6 +50,17 @@ def _event_response(event: DegradationEvent) -> EventDetail:
         confidence_score=event.confidence_score,
         status=event.status.value if hasattr(event.status, "value") else str(event.status),
         reviewed=bool(event.reviewed),
+        slope_deg=event.slope_deg,
+        elevation_m=event.elevation_m,
+        rainfall_7d_mm=event.rainfall_7d_mm,
+        rainfall_30d_mm=event.rainfall_30d_mm,
+        compound_hazard_score=event.compound_hazard_score,
+        thermal_hotspot_detected=event.thermal_hotspot_detected,
+        embedding_drift_score=event.embedding_drift_score,
+        evidence_image_path=event.evidence_image_path,
+        feature_snapshot=(
+            event.feature_snapshot if isinstance(event.feature_snapshot, dict) else None
+        ),
         alerts=event.alerts or [],
         dam_correlations=[],
         flood_correlations=[],
@@ -62,6 +80,9 @@ def _event_list_item(event: DegradationEvent) -> EventListItem:
         confidence_score=event.confidence_score,
         status=event.status.value if hasattr(event.status, "value") else str(event.status),
         reviewed=bool(event.reviewed),
+        compound_hazard_score=event.compound_hazard_score,
+        thermal_hotspot_detected=event.thermal_hotspot_detected,
+        evidence_image_path=event.evidence_image_path,
     )
 
 
@@ -173,6 +194,36 @@ def get_event(
     response.dam_correlations = dam_corr
     response.flood_correlations = flood_corr
     return response
+
+
+@router.get("/{event_id}/evidence")
+def get_event_evidence_image(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Serve the stored Before-vs-After evidence card PNG for an authorized event."""
+    event = (
+        db.query(DegradationEvent)
+        .options(joinedload(DegradationEvent.alerts), joinedload(DegradationEvent.scene))
+        .filter(DegradationEvent.id == event_id)
+        .first()
+    )
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    require_event_access(current_user, event)
+
+    raw_path = (event.evidence_image_path or "").strip()
+    if not raw_path:
+        raise HTTPException(status_code=404, detail="Evidence image is not available")
+    resolved_path = Path(raw_path).resolve()
+    allowed_roots = [raster_storage.get_raster_storage_root().resolve()]
+    if event.scene is not None and event.scene.raster_ref and "://" not in event.scene.raster_ref:
+        allowed_roots.append(Path(event.scene.raster_ref).resolve().parent)
+    if not any(root in resolved_path.parents for root in allowed_roots) or not resolved_path.is_file():
+        raise HTTPException(status_code=404, detail="Evidence image is not available")
+
+    return FileResponse(resolved_path, media_type="image/png", filename=resolved_path.name)
 
 
 @router.patch("/{event_id}", response_model=EventDetail)

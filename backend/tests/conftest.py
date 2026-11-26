@@ -56,6 +56,7 @@ def setup_test_template_db():
     db = TplSession()
     try:
         seed_demo_data.seed_watershed_boundary(db)
+        seed_demo_data.seed_municipality_boundaries(db)
         seed_demo_data.seed_dam_levels(db)
         seed_demo_data.seed_flood_reports(db)
         seed_demo_data.seed_users(db)

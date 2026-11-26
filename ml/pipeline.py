@@ -14,17 +14,23 @@ from numpy.typing import NDArray
 try:
     from .detectors.rule_based import detect
     from .feature_contract import (
-        TEMPORAL_FEATURE_COLUMNS,
+        TEMPORAL_FEATURE_CONTRACT_VERSION,
+        TEMPORAL_V2_FEATURE_CONTRACT_VERSION,
+        detect_model_contract,
         raster_model_features,
         raster_temporal_features,
+        raster_temporal_v2_features,
     )
     from .ndvi.compute import cloud_masked_ndvi
 except ImportError:
     from detectors.rule_based import detect
     from feature_contract import (
-        TEMPORAL_FEATURE_COLUMNS,
+        TEMPORAL_FEATURE_CONTRACT_VERSION,
+        TEMPORAL_V2_FEATURE_CONTRACT_VERSION,
+        detect_model_contract,
         raster_model_features,
         raster_temporal_features,
+        raster_temporal_v2_features,
     )
     from ndvi.compute import cloud_masked_ndvi
 
@@ -41,50 +47,67 @@ def process_scene(
     min_pixel_area: int = 6,
     rf_model: Any | None = None,
     rf_threshold: float = 0.840,
+    historical_qa_mask: NDArray[np.bool_] | None = None,
+    candidate_exclusion_mask: NDArray[np.bool_] | None = None,
 ) -> dict[str, Any]:
     """Mask a scene, compute NDVI/features, and produce rule-based candidates."""
-    ndvi = cloud_masked_ndvi(scene_stack, qa_mask)
+    effective_qa_mask = qa_mask
+    if historical_qa_mask is not None:
+        if historical_qa_mask.shape != qa_mask.shape:
+            raise ValueError(
+                f"historical_qa_mask shape {historical_qa_mask.shape} must match qa_mask {qa_mask.shape}"
+            )
+        effective_qa_mask = qa_mask | historical_qa_mask
+
+    ndvi = cloud_masked_ndvi(scene_stack, effective_qa_mask)
     historical_ndvi = None
     delta_ndvi = None
     if historical_stack is not None:
         from detectors.random_forest.features import compute_delta_ndvi
-        historical_ndvi = cloud_masked_ndvi(
-            historical_stack, np.zeros(historical_stack.shape[1:], dtype=bool)
+        hist_mask = (
+            effective_qa_mask
+            if historical_qa_mask is not None
+            else np.zeros(historical_stack.shape[1:], dtype=bool)
         )
+        historical_ndvi = cloud_masked_ndvi(historical_stack, hist_mask)
         delta_ndvi = compute_delta_ndvi(ndvi, historical_ndvi)
 
+    detect_ndvi = ndvi
+    detect_delta = delta_ndvi
+    if candidate_exclusion_mask is not None:
+        if candidate_exclusion_mask.shape != qa_mask.shape:
+            raise ValueError(
+                f"candidate_exclusion_mask shape {candidate_exclusion_mask.shape} must match qa_mask {qa_mask.shape}"
+            )
+        detect_ndvi = np.where(candidate_exclusion_mask, np.nan, ndvi).astype(np.float32)
+        if delta_ndvi is not None:
+            detect_delta = np.where(candidate_exclusion_mask, np.nan, delta_ndvi).astype(np.float32)
+
     candidates = detect(
-        ndvi,
-        delta_ndvi=delta_ndvi,
+        detect_ndvi,
+        delta_ndvi=detect_delta,
         ndvi_threshold=ndvi_threshold,
         delta_threshold=delta_threshold,
         min_pixel_area=min_pixel_area,
     )
 
-    feature_names = getattr(rf_model, "feature_names_in_", None)
-    contract_ver = (
-        getattr(rf_model, "feature_contract_version", None)
-        or getattr(rf_model, "contract_version", None)
-    )
-    is_temporal_model = False
-    if rf_model is not None:
-        if feature_names is not None:
-            feature_set = set(feature_names)
-            if "delta_ndvi" in feature_set or set(TEMPORAL_FEATURE_COLUMNS).issubset(feature_set) or len(feature_names) == 22:
-                is_temporal_model = True
-        elif contract_ver == "sentinel2-change-v1" or getattr(rf_model, "n_features_in_", None) == 22:
-            is_temporal_model = True
-
-    if is_temporal_model and historical_stack is not None:
+    contract = detect_model_contract(rf_model) if rf_model is not None else None
+    if contract == TEMPORAL_V2_FEATURE_CONTRACT_VERSION and historical_stack is not None:
+        features = raster_temporal_v2_features(
+            scene_stack,
+            historical_stack,
+            qa_mask=effective_qa_mask,
+        )
+    elif contract == TEMPORAL_FEATURE_CONTRACT_VERSION and historical_stack is not None:
         features = raster_temporal_features(
             scene_stack,
             historical_stack,
-            qa_mask=qa_mask,
+            qa_mask=effective_qa_mask,
         )
     else:
         features = raster_model_features(
             scene_stack,
-            qa_mask=qa_mask,
+            qa_mask=effective_qa_mask,
             historical_stack=historical_stack,
         )
     rf_scores = None

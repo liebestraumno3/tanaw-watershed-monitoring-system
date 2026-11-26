@@ -3,7 +3,7 @@ Matches TANAW_Complete_Documentation §2.2 Data Models exactly.
 One table per row in that spec's table — keep this file, the Pydantic
 schemas in app/schemas/, and the frontend TS interfaces in lockstep.
 """
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Enum, ARRAY, Boolean, Text
+from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Enum, ARRAY, Boolean, Text, JSON
 from sqlalchemy.orm import relationship
 from geoalchemy2 import Geometry
 from datetime import datetime, timezone
@@ -21,6 +21,14 @@ class WatershedBoundary(Base):
     geometry = Column(Geometry("POLYGON", srid=4326), nullable=False)
     proclamation_ref = Column(String, nullable=False)
     municipality = Column(ARRAY(Enum(Municipality)), nullable=False)
+
+
+class MunicipalityBoundary(Base):
+    __tablename__ = "municipality_boundaries"
+    id = Column(Integer, primary_key=True)
+    municipality = Column(Enum(Municipality), nullable=False, index=True)
+    name = Column(String, nullable=False)
+    geometry = Column(Geometry("POLYGON", srid=4326), nullable=False)
 
 
 class NdviScene(Base):
@@ -47,10 +55,22 @@ class ProcessingJob(Base):
     historical_date_end = Column(String, nullable=True)
     cloud_pct = Column(Float, nullable=False)
     min_pixel_area = Column(Integer, nullable=False)
+    retry_count = Column(Integer, nullable=False, default=0)
+    max_retries = Column(Integer, nullable=False, default=3)
+    started_at = Column(DateTime, nullable=True)
+    trigger_source = Column(String, nullable=False, default="manual")
     scene_id = Column(Integer, ForeignKey("ndvi_scenes.id"), nullable=True)
     error_message = Column(Text, nullable=True)
-    created_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
-    updated_at = Column(DateTime, nullable=False, default=lambda: datetime.now(timezone.utc))
+    created_at = Column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+    )
+    updated_at = Column(
+        DateTime,
+        nullable=False,
+        default=lambda: datetime.now(timezone.utc).replace(tzinfo=None),
+    )
 
 
 class DegradationEvent(Base):
@@ -64,6 +84,15 @@ class DegradationEvent(Base):
     confidence_score = Column(Float, nullable=False)
     status = Column(Enum(EventStatus), nullable=False, default=EventStatus.NEW)
     reviewed = Column(Boolean, nullable=False, default=False)
+    feature_snapshot = Column(JSON, nullable=True)
+    slope_deg = Column(Float, nullable=True)
+    elevation_m = Column(Float, nullable=True)
+    rainfall_7d_mm = Column(Float, nullable=True)
+    rainfall_30d_mm = Column(Float, nullable=True)
+    compound_hazard_score = Column(Float, nullable=True)
+    thermal_hotspot_detected = Column(Boolean, nullable=True)
+    embedding_drift_score = Column(Float, nullable=True)
+    evidence_image_path = Column(String, nullable=True)
 
     scene = relationship("NdviScene", back_populates="events")
     alerts = relationship("Alert", back_populates="event")

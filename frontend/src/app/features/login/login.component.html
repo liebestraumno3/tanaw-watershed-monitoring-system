@@ -23,18 +23,20 @@
         type="password"
         name="password"
         [(ngModel)]="password"
-        placeholder="••••••••"
+        placeholder="Enter account password"
         [disabled]="isLoading"
         required
       />
 
-      <p class="error" *ngIf="errorMessage">{{ errorMessage }}</p>
+      <p class="error" *ngIf="errorMessage" role="alert">{{ errorMessage }}</p>
 
       <button type="submit" [disabled]="isLoading">
-        {{ isLoading ? 'Signing in…' : 'Enter Dashboard' }}
+        {{ isLoading ? 'Signing in...' : 'Enter Dashboard' }}
       </button>
     </form>
 
-    <a class="about-link" routerLink="/about">About TANAW & Data Sources</a>
+    <p class="about-note">
+      Sentinel-2 &amp; Landsat telemetry | NWRB &amp; NDRRMC co-occurrence
+    </p>
   </div>
 </div>

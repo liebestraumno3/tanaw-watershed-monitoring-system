@@ -56,7 +56,7 @@ export class AuthService {
       denr: 'DENR',
     };
 
-    const officeLabel = office ? (officeNames[office] || office.toUpperCase()) : '';
+    const officeLabel = office ? (officeNames[office] || office.toUpperCase()) : 'OPERATIONS';
 
     if (municipality) {
       const muniNames: Record<string, string> = {
@@ -64,9 +64,9 @@ export class AuthService {
         drt: 'Doña Remedios Trinidad',
         san_jose_del_monte: 'San Jose del Monte',
       };
-      return `${officeLabel} — ${muniNames[municipality] || municipality}`;
+      return `${officeLabel}: ${muniNames[municipality] || municipality}`;
     }
 
-    return `${officeLabel} — Province-wide`;
+    return `${officeLabel}: Province-wide`;
   }
 }

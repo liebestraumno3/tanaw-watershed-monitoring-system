@@ -13,6 +13,9 @@ class EventListItem(BaseModel):
     confidence_score: float
     status: str
     reviewed: bool
+    compound_hazard_score: Optional[float] = None
+    thermal_hotspot_detected: Optional[bool] = None
+    evidence_image_path: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -79,6 +82,15 @@ class EventDetail(BaseModel):
     confidence_score: float
     status: str
     reviewed: bool
+    slope_deg: Optional[float] = None
+    elevation_m: Optional[float] = None
+    rainfall_7d_mm: Optional[float] = None
+    rainfall_30d_mm: Optional[float] = None
+    compound_hazard_score: Optional[float] = None
+    thermal_hotspot_detected: Optional[bool] = None
+    embedding_drift_score: Optional[float] = None
+    evidence_image_path: Optional[str] = None
+    feature_snapshot: Optional[dict[str, Any]] = None
     alerts: List[CorrelatedAlert]
     dam_correlations: List[DamCorrelationItem]
     flood_correlations: List[FloodCorrelationItem]

@@ -10,17 +10,21 @@ import pandas as pd
 
 try:
     from .feature_contract import (
-        MODEL_FEATURE_COLUMNS,
-        TEMPORAL_FEATURE_COLUMNS,
+        TEMPORAL_FEATURE_CONTRACT_VERSION,
+        TEMPORAL_V2_FEATURE_CONTRACT_VERSION,
+        detect_model_contract,
         validate_model_features,
         validate_temporal_features,
+        validate_temporal_v2_features,
     )
 except ImportError:
     from feature_contract import (
-        MODEL_FEATURE_COLUMNS,
-        TEMPORAL_FEATURE_COLUMNS,
+        TEMPORAL_FEATURE_CONTRACT_VERSION,
+        TEMPORAL_V2_FEATURE_CONTRACT_VERSION,
+        detect_model_contract,
         validate_model_features,
         validate_temporal_features,
+        validate_temporal_v2_features,
     )
 
 
@@ -45,24 +49,10 @@ def score_model(
     if not 0.0 <= threshold <= 1.0:
         raise ValueError("threshold must be between 0 and 1")
 
-    feature_names = getattr(model, "feature_names_in_", None)
-    n_features = getattr(model, "n_features_in_", None)
-    contract_ver = (
-        getattr(model, "feature_contract_version", None)
-        or getattr(model, "contract_version", None)
-    )
-
-    is_temporal = False
-    if feature_names is not None:
-        feature_set = set(feature_names)
-        if "delta_ndvi" in feature_set or set(TEMPORAL_FEATURE_COLUMNS).issubset(feature_set) or len(feature_names) == 22:
-            is_temporal = True
-    elif contract_ver == "sentinel2-change-v1" or n_features == 22:
-        is_temporal = True
-    elif set(TEMPORAL_FEATURE_COLUMNS).issubset(features.columns):
-        is_temporal = True
-
-    if is_temporal:
+    contract = detect_model_contract(model, features.columns)
+    if contract == TEMPORAL_V2_FEATURE_CONTRACT_VERSION:
+        validated = validate_temporal_v2_features(features)
+    elif contract == TEMPORAL_FEATURE_CONTRACT_VERSION:
         validated = validate_temporal_features(features)
     else:
         validated = validate_model_features(features)

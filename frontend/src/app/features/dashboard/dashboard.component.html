@@ -1,57 +1,440 @@
-<div class="dashboard">
+<div class="dashboard-console">
+  <!-- Top Operational Header -->
   <header class="app-header">
     <div class="brand">
-      <div class="logo-placeholder">LOGO</div>
-      <span class="brand-mark"></span>
-      TANAW
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <span class="brand-title">TANAW</span>
+        <span class="brand-subtitle">Angat Watershed Tree Loss Console</span>
+      </div>
     </div>
+
     <div class="header-meta">
+      <span class="proclamation-tag data-mono">
+        {{ boundary?.proclamation_ref || 'Proc. No. 391 / 712 Reserve' }}
+      </span>
       <span class="office-label">{{ officeLabel }}</span>
-      <a routerLink="/alerts">View Alerts</a>
-      <button (click)="logout()">Log out</button>
+      <a routerLink="/alerts">Tabular Alerts</a>
+      <button type="button" (click)="loadTelemetry()">Refresh</button>
+      <button type="button" (click)="logout()">Log out</button>
     </div>
   </header>
 
-  <main>
-    <p *ngIf="isLoading" class="status-text">Loading your dashboard…</p>
-    <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+  <!-- Production Filter Bar -->
+  <section class="filter-bar" aria-label="Detection filter controls">
+    <!-- Confidence Threshold & Quick Presets -->
+    <div class="filter-group threshold-group">
+      <div class="filter-label-row">
+        <label for="confidence-slider" class="filter-label">
+          Confidence Threshold
+        </label>
+        <span class="threshold-readout data-mono">
+          &ge; {{ confidenceThreshold() | number:'1.3-3' }}
+        </span>
+      </div>
 
-    <div class="badge-row" *ngIf="summary">
-      <app-risk-badge [level]="riskLevel"></app-risk-badge>
+      <div class="threshold-controls">
+        <div class="preset-btn-group" role="group" aria-label="Threshold presets">
+          <button
+            type="button"
+            class="preset-btn"
+            [class.active]="thresholdPresetMode() === 'calibrated'"
+            (click)="setThresholdPreset(0.84)"
+            title="Calibrated threshold (0.840): 96.2% validation precision, <=1.0% Angat FPR"
+          >
+            Calibrated (0.840)
+          </button>
+          <button
+            type="button"
+            class="preset-btn"
+            [class.active]="thresholdPresetMode() === 'surveillance'"
+            (click)="setThresholdPreset(0.5)"
+            title="Surveillance threshold (0.500): High recall for early canopy disturbance"
+          >
+            Surveillance (0.500)
+          </button>
+        </div>
+
+        <input
+          id="confidence-slider"
+          type="range"
+          min="0.5"
+          max="0.99"
+          step="0.005"
+          class="threshold-slider"
+          [ngModel]="confidenceThreshold()"
+          (ngModelChange)="onThresholdSliderChange($event)"
+          aria-label="Confidence score threshold slider"
+        />
+      </div>
     </div>
 
-    <div class="cards" *ngIf="summary">
-      <div class="card">
-        <p class="label">Active Alerts</p>
-        <p class="value data-mono">{{ summary.active_alerts_count }}</p>
-        <p class="hint" *ngIf="summary.active_alerts_count === 0">No active alerts in your area right now.</p>
-        <div class="chip-row" *ngIf="summary.active_alerts_count > 0">
-          <span class="chip chip-elevated" *ngIf="summary.severity_breakdown.elevated > 0">{{ summary.severity_breakdown.elevated }} ELEVATED</span>
-          <span class="chip chip-watch" *ngIf="summary.severity_breakdown.watch > 0">{{ summary.severity_breakdown.watch }} WATCH</span>
+    <!-- Date Range Comparison (T1 Baseline vs T2 Monitor Pass) -->
+    <div class="filter-group dates-group">
+      <div class="date-pair">
+        <label for="t1-start" class="filter-label">T1 Baseline Pass</label>
+        <div class="date-inputs">
+          <input
+            id="t1-start"
+            type="date"
+            class="date-input data-mono"
+            [ngModel]="baselineDateStart()"
+            (ngModelChange)="baselineDateStart.set($event); onDateRangeChange()"
+            aria-label="T1 baseline start date"
+          />
+          <span class="date-sep">to</span>
+          <input
+            id="t1-end"
+            type="date"
+            class="date-input data-mono"
+            [ngModel]="baselineDateEnd()"
+            (ngModelChange)="baselineDateEnd.set($event); onDateRangeChange()"
+            aria-label="T1 baseline end date"
+          />
         </div>
       </div>
-      <div class="card">
-        <p class="label">Hectares Lost This Month</p>
-        <p class="value data-mono">{{ summary.hectares_lost_this_month }} ha</p>
+
+      <div class="date-pair">
+        <label for="t2-start" class="filter-label">T2 Monitor Pass</label>
+        <div class="date-inputs">
+          <input
+            id="t2-start"
+            type="date"
+            class="date-input data-mono"
+            [ngModel]="monitorDateStart()"
+            (ngModelChange)="monitorDateStart.set($event); onDateRangeChange()"
+            aria-label="T2 monitor pass start date"
+          />
+          <span class="date-sep">to</span>
+          <input
+            id="t2-end"
+            type="date"
+            class="date-input data-mono"
+            [ngModel]="monitorDateEnd()"
+            (ngModelChange)="monitorDateEnd.set($event); onDateRangeChange()"
+            aria-label="T2 monitor pass end date"
+          />
+        </div>
       </div>
     </div>
 
-    <div class="dam-levels" *ngIf="summary && summary.dam_levels.length > 0">
-      <p class="section-label">Dam &amp; Reservoir Levels</p>
-      <div class="dam-row" *ngFor="let dam of summary.dam_levels">
-        <div class="dam-header">
-          <span class="dam-name">{{ dam.dam_name }}</span>
-          <span class="dam-percent data-mono">{{ damPercent(dam.dam_name, dam.level_m) }}%</span>
-        </div>
-        <div class="bar-track">
+    <!-- Sector & Sort Selectors -->
+    <div class="filter-group selectors-group">
+      <div class="select-field">
+        <label for="sector-select" class="filter-label">Watershed Sector</label>
+        <select
+          id="sector-select"
+          class="ops-select"
+          [ngModel]="selectedSector()"
+          (ngModelChange)="onSectorChange($event)"
+        >
+          <option value="all">All Reserve Sectors</option>
+          <option value="norzagaray">Norzagaray</option>
+          <option value="drt">Doña Remedios Trinidad (DRT)</option>
+          <option value="san_jose_del_monte">San Jose del Monte</option>
+        </select>
+      </div>
+
+      <div class="select-field">
+        <label for="sort-select" class="filter-label">Sort Feed By</label>
+        <select
+          id="sort-select"
+          class="ops-select"
+          [ngModel]="sortBy()"
+          (ngModelChange)="onSortChange($event)"
+        >
+          <option value="severity">Severity (ΔNDVI Drop)</option>
+          <option value="confidence">Confidence Score</option>
+          <option value="recency">Cluster ID (Newest)</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- Main Operational Viewport (Sidebar + Fullscreen Map + Inspector Drawer) -->
+  <main class="console-workspace">
+    <!-- Left Alert Feed & Telemetry Sidebar (Desktop Collapsible / Mobile Bottom Sheet) -->
+    <aside
+      class="ops-sidebar"
+      [class.collapsed]="sidebarCollapsed()"
+      [class.mobile-expanded]="mobileSheetExpanded()"
+      aria-label="Detection alert feed and reservoir telemetry"
+    >
+      <!-- Mobile Bottom Sheet Pill Handle -->
+      <div class="mobile-sheet-header">
+        <button
+          type="button"
+          class="mobile-sheet-pill"
+          (click)="toggleMobileSheet()"
+          [attr.aria-expanded]="mobileSheetExpanded()"
+        >
+          <span class="pill-bar" aria-hidden="true"></span>
+          <span class="pill-text data-mono">
+            {{ mobileSheetExpanded() ? 'Hide Alert Feed' : 'Show Alert Feed (' + filteredClusters().length + ' Clusters)' }}
+          </span>
+        </button>
+      </div>
+
+      <div class="sidebar-scroll-content">
+        <!-- Summary Telemetry Strip -->
+        <section class="telemetry-strip" aria-label="Watershed risk summary">
+          <div class="summary-top-row">
+            <app-risk-badge [level]="riskLevel"></app-risk-badge>
+
+            <div class="kpi-stack">
+              <div class="kpi-item">
+                <span class="kpi-label">Filtered Clusters</span>
+                <span class="kpi-val data-mono">{{ filteredClusters().length }}</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-label">High-Alert (&le;-0.30)</span>
+                <span class="kpi-val kpi-critical data-mono">{{ criticalClusterCount() }}</span>
+              </div>
+              <div class="kpi-item">
+                <span class="kpi-label">Filtered Loss</span>
+                <span class="kpi-val data-mono">{{ totalFilteredHectares() | number:'1.2-2' }} ha</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Controls: Re-Scan & Export -->
+          <div class="quick-actions-bar">
+            <button
+              type="button"
+              class="ops-action-btn btn-scan"
+              [disabled]="isScanning"
+              (click)="triggerBackendRescan()"
+            >
+              {{ isScanning ? 'Scanning...' : 'Trigger Re-Scan' }}
+            </button>
+            <button
+              type="button"
+              class="ops-action-btn"
+              [disabled]="filteredClusters().length === 0"
+              (click)="exportGeoJson()"
+            >
+              Export GeoJSON
+            </button>
+            <button
+              type="button"
+              class="ops-action-btn"
+              [disabled]="filteredClusters().length === 0"
+              (click)="exportCsv()"
+            >
+              Export CSV
+            </button>
+          </div>
+
+          <p
+            *ngIf="scanStatusMessage"
+            class="scan-feedback"
+            [class.tone-error]="scanStatusTone === 'error'"
+            [class.tone-success]="scanStatusTone === 'success'"
+            role="status"
+          >
+            {{ scanStatusMessage }}
+          </p>
+        </section>
+
+        <!-- Detection Alert Feed -->
+        <section class="feed-section" aria-labelledby="feed-heading">
+          <div class="feed-header-row">
+            <h2 id="feed-heading" class="feed-title">
+              Detected Tree Loss Clusters ({{ filteredClusters().length }})
+            </h2>
+            <span class="feed-sub data-mono">
+              of {{ allClusters().length }} total
+            </span>
+          </div>
+
+          <!-- 1. Loading State -->
+          <div class="feed-loading" *ngIf="isLoading" aria-live="polite">
+            <p class="status-text">Loading watershed boundary and Sentinel-2 detection clusters...</p>
+            <div class="skeleton-card" *ngFor="let item of [1, 2, 3, 4]"></div>
+          </div>
+
+          <!-- 2. Error State -->
+          <div class="feed-error" *ngIf="errorMessage && !isLoading" role="alert">
+            <p class="error">{{ errorMessage }}</p>
+            <button type="button" class="ops-action-btn" (click)="loadTelemetry()">
+              Retry Telemetry Load
+            </button>
+          </div>
+
+          <!-- 3. Empty State -->
           <div
-            class="bar-fill"
-            [ngClass]="damBarClass(damPercent(dam.dam_name, dam.level_m))"
-            [style.width.%]="damPercent(dam.dam_name, dam.level_m)"
-          ></div>
+            class="feed-empty"
+            *ngIf="!isLoading && !errorMessage && filteredClusters().length === 0"
+          >
+            <p class="empty-title">No clusters match current filter criteria.</p>
+            <p class="empty-desc">
+              Current threshold is set to
+              <strong class="data-mono">{{ confidenceThreshold() | number:'1.3-3' }}</strong>
+              in sector <strong>{{ formatSectorShort(selectedSector()) }}</strong>.
+            </p>
+            <button
+              type="button"
+              class="ops-action-btn btn-scan"
+              *ngIf="confidenceThreshold() > 0.5 || selectedSector() !== 'all'"
+              (click)="setThresholdPreset(0.5); onSectorChange('all')"
+            >
+              Switch to Surveillance (0.500) &amp; All Sectors
+            </button>
+          </div>
+
+          <!-- 4. Populated Cluster List -->
+          <ul
+            class="cluster-list"
+            *ngIf="!isLoading && !errorMessage && filteredClusters().length > 0"
+          >
+            <li
+              *ngFor="let cluster of filteredClusters()"
+              class="cluster-item"
+              [class.selected]="selectedCluster()?.id === cluster.id"
+            >
+              <button
+                type="button"
+                class="cluster-row-btn"
+                (click)="selectCluster(cluster)"
+                [attr.aria-current]="selectedCluster()?.id === cluster.id ? 'true' : null"
+              >
+                <div class="cluster-row-top">
+                  <span class="cluster-id-tag data-mono">#{{ cluster.id }}</span>
+                  <span class="cluster-sector">{{ formatSectorShort(cluster.municipality) }}</span>
+                  <span
+                    class="delta-badge data-mono"
+                    [class.badge-critical]="cluster.severityTier === 'critical'"
+                    [class.badge-watch]="cluster.severityTier === 'watch'"
+                    [class.badge-minor]="cluster.severityTier === 'minor'"
+                  >
+                    ΔNDVI {{ cluster.ndvi_delta | number:'1.3-3' }}
+                  </span>
+                </div>
+
+                <div class="cluster-row-mid data-mono">
+                  <span>{{ cluster.hectares_lost | number:'1.2-2' }} ha</span>
+                  <span>Conf {{ (cluster.confidence_score * 100) | number:'1.1-1' }}%</span>
+                  <span class="layer-pill">
+                    {{ cluster.detector_layer === 'both' ? 'BOTH' : 'RULE' }}
+                  </span>
+                </div>
+
+                <div class="cluster-row-bot">
+                  <span class="coord-text data-mono">{{ formatCoordsShort(cluster) }}</span>
+                  <span class="status-tag data-mono">{{ cluster.status | uppercase }}</span>
+                </div>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <!-- Compact NWRB / PAGASA Reservoir Telemetry -->
+        <section
+          class="dam-levels"
+          *ngIf="summary && summary.dam_levels.length > 0"
+          aria-labelledby="dam-heading"
+        >
+          <h2 id="dam-heading" class="section-label">NWRB / PAGASA Reservoir Levels</h2>
+          <div class="dam-row" *ngFor="let dam of summary.dam_levels">
+            <div class="dam-header">
+              <span class="dam-name">{{ dam.dam_name }}</span>
+              <span class="dam-percent data-mono">
+                {{ dam.level_m | number:'1.2-2' }} m ({{ damPercent(dam.dam_name, dam.level_m) }}%)
+              </span>
+            </div>
+            <div class="bar-track">
+              <div
+                class="bar-fill"
+                [ngClass]="damBarClass(damPercent(dam.dam_name, dam.level_m))"
+                [style.width.%]="damPercent(dam.dam_name, dam.level_m)"
+              ></div>
+            </div>
+          </div>
+          <p class="hint">
+            Percentage uses reference operating maximums; verify official spillway elevations via PAGASA.
+          </p>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Fullscreen Interactive Watershed Map Stage -->
+    <section class="map-stage" aria-label="Interactive watershed map viewport">
+      <!-- Floating Top-Left Map Toolbar -->
+      <div class="map-floating-toolbar">
+        <button
+          type="button"
+          class="map-tool-btn desktop-only"
+          (click)="toggleSidebar()"
+          [attr.aria-expanded]="!sidebarCollapsed()"
+        >
+          {{ sidebarCollapsed() ? 'Expand Feed Panel' : 'Collapse Feed Panel' }}
+        </button>
+
+        <div class="layer-switch-group" role="group" aria-label="Base map layer">
+          <button
+            type="button"
+            class="map-tool-btn"
+            [class.active]="baseLayerMode() === 'topo'"
+            (click)="setBaseLayer('topo')"
+          >
+            Topographic
+          </button>
+          <button
+            type="button"
+            class="map-tool-btn"
+            [class.active]="baseLayerMode() === 'satellite'"
+            (click)="setBaseLayer('satellite')"
+          >
+            Satellite
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="map-tool-btn"
+          (click)="resetMapView()"
+        >
+          Fit Angat Reserve
+        </button>
+      </div>
+
+      <!-- Leaflet Map Container -->
+      <div
+        #mapViewport
+        class="leaflet-map-canvas"
+        role="region"
+        aria-label="Angat Watershed Proclamation boundary and tree loss clusters"
+      ></div>
+
+      <!-- Floating Bottom-Left Operational Map Legend -->
+      <div class="map-legend" aria-label="Map symbology legend">
+        <p class="legend-title">Disturbance Symbology</p>
+        <div class="legend-item">
+          <span class="legend-dot dot-critical" aria-hidden="true"></span>
+          <span>High Alert (ΔNDVI &le; -0.30)</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot dot-watch" aria-hidden="true"></span>
+          <span>Watch (-0.30 &lt; ΔNDVI &le; -0.20)</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-dot dot-minor" aria-hidden="true"></span>
+          <span>Minor Shift (&gt; -0.20)</span>
+        </div>
+        <div class="legend-item">
+          <span class="legend-line" aria-hidden="true"></span>
+          <span>Angat Reserve Perimeter</span>
         </div>
       </div>
-      <p class="hint">% is a placeholder estimate pending real capacity data — not verified against PDRRMO's actual spillway levels.</p>
-    </div>
+    </section>
+
+    <!-- Slide-out Detection Inspector Drawer -->
+    <app-detection-inspector
+      *ngIf="selectedCluster()"
+      [cluster]="selectedCluster()"
+      (closeInspector)="closeInspector()"
+      (centerOnCluster)="centerMapOnCluster($event)"
+      (statusUpdated)="onClusterStatusUpdated($event)"
+    ></app-detection-inspector>
   </main>
 </div>

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 from dataclasses import dataclass
 
@@ -7,9 +8,27 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+logger = logging.getLogger(__name__)
+
 
 def _bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def parse_int_env(name: str, default: int, *, minimum: int | None = None) -> int:
+    """Read an integer environment variable with fallback and optional lower bound."""
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        value = default
+    else:
+        try:
+            value = int(raw.strip())
+        except ValueError:
+            logger.warning("Invalid integer for %s=%r; defaulting to %d", name, raw, default)
+            value = default
+    if minimum is not None:
+        return max(minimum, value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -27,6 +46,11 @@ class Settings:
         if origin.strip()
     )
     enable_mock_ml: bool = _bool("ENABLE_MOCK_ML")
+    raster_storage_root: str = os.getenv("RASTER_STORAGE_ROOT", "").strip()
+    raster_retention_days: int = parse_int_env("RASTER_RETENTION_DAYS", 90, minimum=0)
+    scan_interval_days: int = parse_int_env("SCAN_INTERVAL_DAYS", 4, minimum=1)
+    job_stale_timeout_minutes: int = parse_int_env("JOB_STALE_TIMEOUT_MINUTES", 30, minimum=1)
+    worker_poll_seconds: int = parse_int_env("WORKER_POLL_SECONDS", 15, minimum=1)
 
     def validate(self) -> None:
         if self.jwt_expire_minutes <= 0:

@@ -22,12 +22,17 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-# Add backend directory to sys.path
+# Add backend and ml directories to sys.path
 backend_dir = Path(__file__).resolve().parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
+for ml_candidate in (Path("/ml"), backend_dir.parent / "ml"):
+    if ml_candidate.is_dir() and str(ml_candidate) not in sys.path:
+        sys.path.insert(0, str(ml_candidate))
+        break
 
 from geoalchemy2.shape import from_shape
+from ingestion.angat_watershed import ANGAT_WATERSHED_COORDINATES
 from shapely.geometry import Polygon, box
 
 from app.core.enums import (
@@ -47,60 +52,34 @@ from app.models.models import (
     DamLevel,
     DegradationEvent,
     FloodReport,
+    MunicipalityBoundary,
     NdviScene,
     User,
     WatershedBoundary,
 )
 from app.services.correlation import correlate_event
+from app.services.ml_persistence import (
+    bootstrap_reference_boundaries,
+    upsert_municipality_boundaries,
+    upsert_watershed_boundary,
+)
 
 DEFAULT_PASSWORD = os.getenv("DEMO_PASSWORD", "Tanaw@2026!")
-
-# Official Angat Watershed Forest Reserve Boundary (~62,470 hectares, EPSG:4326)
-# Proclamation No. 391, s. 1968 / Proclamation No. 712, s. 1991
-ANGAT_WATERSHED_COORDINATES = [
-    (121.020, 14.880),
-    (121.050, 14.850),
-    (121.120, 14.820),
-    (121.180, 14.840),
-    (121.220, 14.890),
-    (121.240, 14.950),
-    (121.245, 15.020),
-    (121.210, 15.080),
-    (121.150, 15.100),
-    (121.070, 15.070),
-    (121.010, 15.010),
-    (120.980, 14.950),
-    (120.990, 14.910),
-    (121.020, 14.880),
-]
 
 
 def seed_watershed_boundary(db) -> WatershedBoundary:
     """Seed or update the official Angat Proclamation watershed boundary polygon."""
-    poly = Polygon(ANGAT_WATERSHED_COORDINATES)
-    geom = from_shape(poly, srid=4326)
-    municipalities = [
-        Municipality.NORZAGARAY,
-        Municipality.DRT,
-        Municipality.SAN_JOSE_DEL_MONTE,
-    ]
-    proclamation = "Proclamation No. 391, s. 1968 (amended by Proc. No. 712, s. 1991)"
+    return upsert_watershed_boundary(db)
 
-    boundary = db.query(WatershedBoundary).first()
-    if boundary is None:
-        boundary = WatershedBoundary(
-            geometry=geom,
-            proclamation_ref=proclamation,
-            municipality=municipalities,
-        )
-        db.add(boundary)
-    else:
-        boundary.geometry = geom
-        boundary.proclamation_ref = proclamation
-        boundary.municipality = municipalities
-    db.commit()
-    db.refresh(boundary)
-    return boundary
+
+def seed_municipality_boundaries(db) -> list[MunicipalityBoundary]:
+    """Seed or update Angat sector polygons for Norzagaray, DRT, and SJDM."""
+    return upsert_municipality_boundaries(db)
+
+
+def seed_reference_boundaries(db) -> tuple[WatershedBoundary, list[MunicipalityBoundary]]:
+    """Idempotently seed both watershed_boundary and municipality_boundaries."""
+    return bootstrap_reference_boundaries(db)
 
 
 def seed_dam_levels(db) -> int:
@@ -426,9 +405,9 @@ def main() -> None:
     db = SessionLocal()
 
     try:
-        # 2. Seed Watershed Boundary
-        print("[2/5] Seeding official Angat Watershed boundary...")
-        boundary = seed_watershed_boundary(db)
+        # 2. Seed Watershed & Municipality Boundaries
+        print("[2/5] Seeding official Angat Watershed & municipality boundaries...")
+        boundary, mun_boundaries = seed_reference_boundaries(db)
         print(f"      OK -> {boundary.proclamation_ref}")
         raw_muns = boundary.municipality
         if isinstance(raw_muns, str):
@@ -438,6 +417,10 @@ def main() -> None:
             except Exception:
                 raw_muns = [raw_muns]
         print(f"      Municipalities: {[m.value if hasattr(m, 'value') else str(m) for m in raw_muns]}")
+        print(
+            f"      OK -> {len(mun_boundaries)} MunicipalityBoundary polygons "
+            f"({', '.join(mb.name for mb in mun_boundaries)})"
+        )
 
         # 3. Seed Dam Levels & Floods
         print("[3/5] Seeding NWRB/PAGASA Dam water levels & NDRRMC Floods...")

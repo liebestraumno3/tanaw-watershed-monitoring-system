@@ -1,23 +1,34 @@
+import inspect
 import os
-import hashlib
-from uuid import uuid4
+from datetime import datetime
 from pathlib import Path
+from typing import Optional
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from typing import Optional
-from datetime import datetime
 
-from app.db.session import get_db, SessionLocal
-from app.core.deps import get_current_user
 from app.core.authorization import require_reviewer
-from app.models.models import NdviScene, ProcessingJob, User
+from app.core.deps import get_current_user
 from app.core.enums import ProcessingStatus
-from app.schemas.scenes import SceneOut, SceneImageOut, MockProcessOut, ProcessingJobOut
+from app.db.session import SessionLocal, get_db
+from app.models.models import NdviScene, ProcessingJob, User
+from app.schemas.scenes import MockProcessOut, ProcessingJobOut, SceneImageOut, SceneOut
+from app.services.scene_jobs import enqueue_processing_job, run_real_scene_job
 
 router = APIRouter()
+_run_real_scene_job = run_real_scene_job
+
+
+def _uses_custom_session_bind(db: Session) -> bool:
+    default_bind = SessionLocal.kw.get("bind")
+    current_bind = db.get_bind()
+    return (
+        current_bind is not None
+        and default_bind is not None
+        and current_bind is not default_bind
+    )
 
 
 @router.post("/mock-process", response_model=MockProcessOut)
@@ -43,47 +54,40 @@ def process_mock_scene(
 
 @router.post("/real-process", response_model=ProcessingJobOut, status_code=status.HTTP_202_ACCEPTED)
 def process_real_scene(
-    background_tasks: BackgroundTasks,
     date_start: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
     date_end: str = Query(..., pattern=r"^\d{4}-\d{2}-\d{2}$"),
     historical_date_start: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     historical_date_end: str | None = Query(None, pattern=r"^\d{4}-\d{2}-\d{2}$"),
     cloud_pct: float = Query(20.0, ge=0.0, le=100.0),
     min_pixel_area: int = Query(20, ge=1),
+    run_inline: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     require_reviewer(current_user)
-    key_value = "|".join([
-        date_start,
-        date_end,
-        historical_date_start or "",
-        historical_date_end or "",
-        str(cloud_pct),
-        str(min_pixel_area),
-    ])
-    idempotency_key = hashlib.sha256(key_value.encode("utf-8")).hexdigest()
-    existing = db.query(ProcessingJob).filter(
-        ProcessingJob.idempotency_key == idempotency_key
-    ).first()
-    if existing is not None:
-        return _job_response(existing)
-
-    job = ProcessingJob(
-        id=str(uuid4()),
-        idempotency_key=idempotency_key,
-        status=ProcessingStatus.PENDING,
+    job, _ = enqueue_processing_job(
+        db,
         date_start=date_start,
         date_end=date_end,
         historical_date_start=historical_date_start,
         historical_date_end=historical_date_end,
         cloud_pct=cloud_pct,
         min_pixel_area=min_pixel_area,
+        trigger_source="manual",
     )
-    db.add(job)
-    db.commit()
-    background_tasks.add_task(_run_real_scene_job, job.id)
-    return _job_response(job)
+    if run_inline and job.status == ProcessingStatus.PENDING:
+        if (
+            "db" in inspect.signature(_run_real_scene_job).parameters
+            and _uses_custom_session_bind(db)
+        ):
+            _run_real_scene_job(job.id, db=db)
+        else:
+            _run_real_scene_job(job.id)
+        db.expire_all()
+        refreshed = db.query(ProcessingJob).filter(ProcessingJob.id == job.id).first()
+        if refreshed is not None:
+            job = refreshed
+    return _job_response(job, db)
 
 
 @router.get("/processing-jobs/{job_id}", response_model=ProcessingJobOut)
@@ -95,83 +99,57 @@ def get_processing_job(
     job = db.query(ProcessingJob).filter(ProcessingJob.id == job_id).first()
     if job is None:
         raise HTTPException(status_code=404, detail="Processing job not found")
-    return _job_response(job)
+    return _job_response(job, db)
 
 
-def _job_response(job: ProcessingJob) -> ProcessingJobOut:
+def _job_response(job: ProcessingJob, db: Session | None = None) -> ProcessingJobOut:
     status_value = job.status.value if hasattr(job.status, "value") else str(job.status)
+    fallback_used = False
+    quality_warnings: list[str] = []
+    if job.scene_id is not None and db is not None:
+        scene = db.query(NdviScene).filter(NdviScene.id == job.scene_id).first()
+        if scene is not None:
+            from app.services.ml_persistence import read_scene_metadata
+
+            meta = read_scene_metadata(scene.raster_ref, scene.source)
+            fallback_used = bool(meta["fallback_used"])
+            quality_warnings = list(meta["quality_warnings"])
     return ProcessingJobOut(
         job_id=job.id,
         status=status_value.lower(),
         scene_id=job.scene_id,
         error_message=job.error_message,
+        fallback_used=fallback_used,
+        quality_warnings=quality_warnings,
+        retry_count=int(job.retry_count) if job.retry_count is not None else 0,
+        max_retries=int(job.max_retries) if job.max_retries is not None else 3,
+        trigger_source=job.trigger_source or "manual",
     )
 
 
-def _run_real_scene_job(job_id: str) -> None:
-    from datetime import datetime, timezone
+def _scene_response(scene: NdviScene) -> SceneOut:
+    from app.services.ml_persistence import read_scene_metadata
 
-    db = SessionLocal()
-    try:
-        job = db.query(ProcessingJob).filter(ProcessingJob.id == job_id).first()
-        if job is None:
-            return
-        job.status = ProcessingStatus.PROCESSING
-        job.updated_at = datetime.now(timezone.utc)
-        db.commit()
-
-        from app.services.ml_persistence import _ensure_ml_importable, persist_downloaded_scene
-
-        _ensure_ml_importable()
-        from ingestion.fetch_scenes import SceneQuery, download_first_scene, query_scenes
-
-        query = SceneQuery(job.date_start, job.date_end, job.cloud_pct)
-        metadata = query_scenes(query)
-        if metadata["count"] == 0:
-            raise RuntimeError("No matching Sentinel-2 or Landsat scenes")
-        data_root = Path("/ml/data/raw") if Path("/ml").is_dir() else Path(__file__).resolve().parents[3] / "ml" / "data" / "raw"
-        data_root.mkdir(parents=True, exist_ok=True)
-        raster_path = data_root / f"angat_{metadata['source']}_{job.date_start}_{job.date_end}.tif"
-        selected_query = SceneQuery(job.date_start, job.date_end, job.cloud_pct, metadata["source"])
-        download_first_scene(selected_query, raster_path, scale_m=10, tile_count=4, ee_module=None)
-        historical_path = None
-        if job.historical_date_start and job.historical_date_end:
-            historical_query = SceneQuery(
-                job.historical_date_start,
-                job.historical_date_end,
-                job.cloud_pct,
-                metadata["source"],
-            )
-            historical_metadata = query_scenes(historical_query)
-            if historical_metadata["source"] != metadata["source"] or historical_metadata["count"] == 0:
-                raise RuntimeError("No same-source historical scene matched the requested range")
-            historical_path = data_root / (
-                f"angat_{metadata['source']}_{job.historical_date_start}_{job.historical_date_end}.tif"
-            )
-            download_first_scene(historical_query, historical_path, scale_m=10, tile_count=4, ee_module=None)
-        scene = persist_downloaded_scene(
-            db,
-            raster_path=str(raster_path),
-            capture_date=datetime.fromisoformat(job.date_end),
-            source=metadata["source"],
-            cloud_cover_pct=job.cloud_pct,
-            historical_raster_path=str(historical_path) if historical_path else None,
-            min_pixel_area=job.min_pixel_area,
-        )
-        job.scene_id = scene.id
-        job.status = ProcessingStatus.COMPLETE
-        job.updated_at = datetime.now(timezone.utc)
-        db.commit()
-    except Exception as exc:
-        db.rollback()
-        job = db.query(ProcessingJob).filter(ProcessingJob.id == job_id).first()
-        if job is not None:
-            job.status = ProcessingStatus.FAILED
-            job.error_message = str(exc)[:500]
-            job.updated_at = datetime.now(timezone.utc)
-            db.commit()
-    finally:
-        db.close()
+    meta = read_scene_metadata(scene.raster_ref, scene.source)
+    status_value = (
+        scene.processing_status.value
+        if hasattr(scene.processing_status, "value")
+        else str(scene.processing_status)
+    )
+    return SceneOut(
+        id=scene.id,
+        capture_date=scene.capture_date,
+        source=scene.source,
+        cloud_cover_pct=scene.cloud_cover_pct,
+        raster_ref=scene.raster_ref,
+        processing_status=status_value.lower(),
+        fallback_used=meta["fallback_used"],
+        imagery_mode=meta["imagery_mode"],
+        usable_coverage_pct=meta.get("usable_coverage_pct"),
+        low_usable_coverage=bool(meta.get("low_usable_coverage", False)),
+        quality_warnings=meta["quality_warnings"],
+        processing_metadata=meta["processing_metadata"],
+    )
 
 
 @router.get("", response_model=list[SceneOut])
@@ -188,7 +166,8 @@ def list_scenes(
     if to:
         query = query.filter(NdviScene.capture_date <= to)
 
-    return query.order_by(NdviScene.capture_date.asc()).all()
+    scenes = query.order_by(NdviScene.capture_date.asc()).all()
+    return [_scene_response(scene) for scene in scenes]
 
 
 @router.get("/{scene_id}/image", response_model=SceneImageOut)

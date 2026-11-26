@@ -1,13 +1,15 @@
+from contextlib import asynccontextmanager
 import logging
 import traceback
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
+from app.bootstrap import bootstrap_production_db
 from app.core.config import settings
-from app.db.session import engine
+from app.db.session import SessionLocal, engine
 
 from app.api.routers import (
     auth,
@@ -23,12 +25,27 @@ from app.api.routers import dashboard, imagery, notifications, public
 logger = logging.getLogger(__name__)
 
 
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    db = SessionLocal()
+    try:
+        bind = db.bind if db.bind is not None else db.get_bind()
+        if bind is not None and inspect(bind).has_table("watershed_boundary"):
+            bootstrap_production_db(db)
+        else:
+            logger.info("Skipping startup bootstrap: watershed_boundary table is not migrated yet")
+    finally:
+        db.close()
+    yield
+
+
 app = FastAPI(
     title="TANAW API",
     version="0.1.1",
     description="Deforestation and flood monitoring for Angat Watershed "
     "(Sentinel-2 + Landsat). Role scoping per cheatsheet §2.2; "
     "DENR permission matrix remains provisional pending the DENR interview.",
+    lifespan=lifespan,
 )
 
 app.add_middleware(

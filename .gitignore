@@ -30,4 +30,7 @@ scratch/
 *.pem
 *.key
 *.sqlite*
-backend/tanaw_dev.db
+backend/tanaw_dev.db
+.agents/
+*_backup.joblib
+

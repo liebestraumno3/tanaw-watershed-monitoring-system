@@ -22,33 +22,83 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    env_file:
+      - path: backend/.env
+        required: false
     environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://tanaw:tanawdev@db:5432/tanaw}
       JWT_SECRET: ${JWT_SECRET:-tanaw-local-development-secret-key-32-chars}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      GEE_SERVICE_ACCOUNT_EMAIL: ${GEE_SERVICE_ACCOUNT_EMAIL:-}
       GEE_SERVICE_ACCOUNT_JSON_PATH: ${GEE_SERVICE_ACCOUNT_JSON_PATH:-}
+      GEE_PROJECT: ${GEE_PROJECT:-}
       ENABLE_MOCK_ML: ${ENABLE_MOCK_ML:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
+      RASTER_STORAGE_ROOT: ${RASTER_STORAGE_ROOT:-/var/lib/tanaw/rasters}
+      RASTER_RETENTION_DAYS: ${RASTER_RETENTION_DAYS:-90}
+      SCAN_INTERVAL_DAYS: ${SCAN_INTERVAL_DAYS:-4}
+      JOB_STALE_TIMEOUT_MINUTES: ${JOB_STALE_TIMEOUT_MINUTES:-30}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-TANAW Administrator}
+      BOOTSTRAP_ADMIN_OFFICE: ${BOOTSTRAP_ADMIN_OFFICE:-pdrrmo}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     ports:
       - "8000:8000"
-    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: sh -c "alembic upgrade head && python -m app.bootstrap && uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
     volumes:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
+      - tanaw-raster-data:/var/lib/tanaw/rasters
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg2://tanaw:tanawdev@db:5432/tanaw}
+      JWT_SECRET: ${JWT_SECRET:-tanaw-local-development-secret-key-32-chars}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
+      ENABLE_MOCK_ML: ${ENABLE_MOCK_ML:-false}
+      GEE_SERVICE_ACCOUNT_EMAIL: ${GEE_SERVICE_ACCOUNT_EMAIL:-}
+      GEE_SERVICE_ACCOUNT_JSON_PATH: ${GEE_SERVICE_ACCOUNT_JSON_PATH:-}
+      GEE_PROJECT: ${GEE_PROJECT:-}
+      RASTER_STORAGE_ROOT: ${RASTER_STORAGE_ROOT:-/var/lib/tanaw/rasters}
+      RASTER_RETENTION_DAYS: ${RASTER_RETENTION_DAYS:-90}
+      SCAN_INTERVAL_DAYS: ${SCAN_INTERVAL_DAYS:-4}
+      JOB_STALE_TIMEOUT_MINUTES: ${JOB_STALE_TIMEOUT_MINUTES:-30}
+      WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-15}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-TANAW Administrator}
+      BOOTSTRAP_ADMIN_OFFICE: ${BOOTSTRAP_ADMIN_OFFICE:-pdrrmo}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    command: python -m app.worker
+    volumes:
+      - ./backend/app:/app/app
+      - tanaw-raster-data:/var/lib/tanaw/rasters
 
   frontend:
     build:
       context: ./frontend
     ports:
-      - "4200:4200"
+      - "4200:80"
     depends_on:
       - backend
-    environment:
-      API_URL: ${API_URL:-http://localhost:8000}
-    command: npm run start -- --host 0.0.0.0 --disable-host-check
-    volumes:
-      - ./frontend/src:/app/src
 
 volumes:
   tanaw-db-data:
+  tanaw-raster-data:
