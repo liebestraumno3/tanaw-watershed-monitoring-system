@@ -171,7 +171,9 @@ export class DashboardService {
       params = params.set('municipality', municipality);
     }
     return this.http.get<AlertsSummary>(`${this.apiUrl}/dashboard/summary`, { params }).pipe(
-      catchError(() => this.http.get<AlertsSummary>(`${this.apiUrl}/alerts/summary`))
+      catchError(() =>
+        this.http.get<AlertsSummary>(`${this.apiUrl}/alerts/summary`, { params })
+      )
     );
   }
 

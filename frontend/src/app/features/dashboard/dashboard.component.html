@@ -1,159 +1,212 @@
 <div class="dashboard-console">
-  <!-- Top Operational Header -->
-  <header class="app-header">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <div class="brand-text">
-        <span class="brand-title">TANAW</span>
-        <span class="brand-subtitle">Angat Watershed Tree Loss Console</span>
-      </div>
-    </div>
+  <!-- Unified Operational Shell Header -->
+  <app-header
+    subtitle="Angat Watershed Tree Loss &amp; Predictive Console"
+    [proclamationRef]="boundary?.proclamation_ref || 'Proc. No. 391 / 712 Reserve'"
+    [showRefresh]="true"
+    [isRefreshing]="isLoading"
+    (refreshClicked)="loadTelemetry()"
+  ></app-header>
 
-    <div class="header-meta">
-      <span class="proclamation-tag data-mono">
-        {{ boundary?.proclamation_ref || 'Proc. No. 391 / 712 Reserve' }}
-      </span>
-      <span class="office-label">{{ officeLabel }}</span>
-      <a routerLink="/alerts">Tabular Alerts</a>
-      <button type="button" (click)="loadTelemetry()">Refresh</button>
-      <button type="button" (click)="logout()">Log out</button>
-    </div>
-  </header>
-
-  <!-- Production Filter Bar -->
+  <!-- Live Detection Filter Bar -->
   <section class="filter-bar" aria-label="Detection filter controls">
-    <!-- Confidence Threshold & Quick Presets -->
-    <div class="filter-group threshold-group">
-      <div class="filter-label-row">
-        <label for="confidence-slider" class="filter-label">
-          Confidence Threshold
-        </label>
-        <span class="threshold-readout data-mono">
-          &ge; {{ confidenceThreshold() | number:'1.3-3' }}
+    <!-- Compact Mobile Filter Toggle Row (<= 900px) -->
+    <div class="mobile-filter-bar">
+      <button
+        type="button"
+        class="mobile-filter-toggle"
+        (click)="toggleMobileFilters()"
+        [attr.aria-expanded]="mobileFiltersOpen()"
+        aria-controls="live-filter-controls"
+      >
+        <span>Filters ({{ activeFilterCount() }} active)</span>
+        <span class="toggle-state-label data-mono">
+          {{ mobileFiltersOpen() ? 'Hide' : 'Show' }}
         </span>
-      </div>
+      </button>
 
-      <div class="threshold-controls">
-        <div class="preset-btn-group" role="group" aria-label="Threshold presets">
-          <button
-            type="button"
-            class="preset-btn"
-            [class.active]="thresholdPresetMode() === 'calibrated'"
-            (click)="setThresholdPreset(0.84)"
-            title="Calibrated threshold (0.840): 96.2% validation precision, <=1.0% Angat FPR"
-          >
-            Calibrated (0.840)
-          </button>
-          <button
-            type="button"
-            class="preset-btn"
-            [class.active]="thresholdPresetMode() === 'surveillance'"
-            (click)="setThresholdPreset(0.5)"
-            title="Surveillance threshold (0.500): High recall for early canopy disturbance"
-          >
-            Surveillance (0.500)
-          </button>
-        </div>
-
-        <input
-          id="confidence-slider"
-          type="range"
-          min="0.5"
-          max="0.99"
-          step="0.005"
-          class="threshold-slider"
-          [ngModel]="confidenceThreshold()"
-          (ngModelChange)="onThresholdSliderChange($event)"
-          aria-label="Confidence score threshold slider"
-        />
-      </div>
+      <button
+        type="button"
+        class="mobile-scan-btn"
+        (click)="openScanModal()"
+      >
+        Run Scan
+      </button>
     </div>
 
-    <!-- Date Range Comparison (T1 Baseline vs T2 Monitor Pass) -->
-    <div class="filter-group dates-group">
-      <div class="date-pair">
-        <label for="t1-start" class="filter-label">T1 Baseline Pass</label>
-        <div class="date-inputs">
+    <div
+      id="live-filter-controls"
+      class="filter-bar-controls"
+      [class.mobile-open]="mobileFiltersOpen()"
+    >
+      <!-- Confidence Threshold & Quick Presets -->
+      <div class="filter-group threshold-group">
+        <div class="filter-label-row">
+          <label for="confidence-slider" class="filter-label">
+            Confidence Threshold
+          </label>
+          <span class="threshold-readout data-mono">
+            &ge; {{ confidenceThreshold() | number:'1.3-3' }}
+          </span>
+        </div>
+
+        <div class="threshold-controls">
+          <div class="preset-btn-group" role="group" aria-label="Threshold presets">
+            <button
+              type="button"
+              class="preset-btn"
+              [class.active]="thresholdPresetMode() === 'calibrated'"
+              (click)="setThresholdPreset(0.84)"
+              title="Calibrated threshold (0.840): 96.2% validation precision, <=1.0% Angat FPR"
+            >
+              Calibrated (0.840)
+            </button>
+            <button
+              type="button"
+              class="preset-btn"
+              [class.active]="thresholdPresetMode() === 'surveillance'"
+              (click)="setThresholdPreset(0.5)"
+              title="Surveillance threshold (0.500): High recall for early canopy disturbance"
+            >
+              Surveillance (0.500)
+            </button>
+          </div>
+
           <input
-            id="t1-start"
-            type="date"
-            class="date-input data-mono"
-            [ngModel]="baselineDateStart()"
-            (ngModelChange)="baselineDateStart.set($event); onDateRangeChange()"
-            aria-label="T1 baseline start date"
-          />
-          <span class="date-sep">to</span>
-          <input
-            id="t1-end"
-            type="date"
-            class="date-input data-mono"
-            [ngModel]="baselineDateEnd()"
-            (ngModelChange)="baselineDateEnd.set($event); onDateRangeChange()"
-            aria-label="T1 baseline end date"
+            id="confidence-slider"
+            type="range"
+            min="0.5"
+            max="0.99"
+            step="0.005"
+            class="threshold-slider"
+            [ngModel]="confidenceThreshold()"
+            (ngModelChange)="onThresholdSliderChange($event)"
+            aria-label="Confidence score threshold slider"
           />
         </div>
       </div>
 
-      <div class="date-pair">
-        <label for="t2-start" class="filter-label">T2 Monitor Pass</label>
-        <div class="date-inputs">
-          <input
-            id="t2-start"
-            type="date"
-            class="date-input data-mono"
-            [ngModel]="monitorDateStart()"
-            (ngModelChange)="monitorDateStart.set($event); onDateRangeChange()"
-            aria-label="T2 monitor pass start date"
-          />
-          <span class="date-sep">to</span>
-          <input
-            id="t2-end"
-            type="date"
-            class="date-input data-mono"
-            [ngModel]="monitorDateEnd()"
-            (ngModelChange)="monitorDateEnd.set($event); onDateRangeChange()"
-            aria-label="T2 monitor pass end date"
-          />
+      <!-- Capture Date Range Filter (All Available Dates by default) -->
+      <div class="filter-group dates-group">
+        <div class="date-pair">
+          <div class="filter-label-row">
+            <label for="filter-date-start" class="filter-label">
+              Capture Date Range
+            </label>
+            <span
+              class="date-scope-hint"
+              *ngIf="!filterDateStart() && !filterDateEnd()"
+            >
+              All Available Dates
+            </span>
+          </div>
+          <div class="date-inputs">
+            <input
+              id="filter-date-start"
+              type="date"
+              class="date-input data-mono"
+              [ngModel]="filterDateStart()"
+              (ngModelChange)="filterDateStart.set($event); onDateRangeChange()"
+              aria-label="Capture start date"
+            />
+            <span class="date-sep">to</span>
+            <input
+              id="filter-date-end"
+              type="date"
+              class="date-input data-mono"
+              [ngModel]="filterDateEnd()"
+              (ngModelChange)="filterDateEnd.set($event); onDateRangeChange()"
+              aria-label="Capture end date"
+            />
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Sector & Sort Selectors -->
-    <div class="filter-group selectors-group">
-      <div class="select-field">
-        <label for="sector-select" class="filter-label">Watershed Sector</label>
-        <select
-          id="sector-select"
-          class="ops-select"
-          [ngModel]="selectedSector()"
-          (ngModelChange)="onSectorChange($event)"
-        >
-          <option value="all">All Reserve Sectors</option>
-          <option value="norzagaray">Norzagaray</option>
-          <option value="drt">Doña Remedios Trinidad (DRT)</option>
-          <option value="san_jose_del_monte">San Jose del Monte</option>
-        </select>
+      <!-- Sector, Workflow Status & Sort Selectors -->
+      <div class="filter-group selectors-group">
+        <div class="select-field">
+          <div class="filter-label-row">
+            <label for="sector-select" class="filter-label">Watershed Sector</label>
+            <span
+              *ngIf="isMunicipalityScoped"
+              id="sector-lock-note"
+              class="sector-locked-note"
+            >
+              Sector Locked
+            </span>
+          </div>
+          <select
+            id="sector-select"
+            class="ops-select"
+            [disabled]="isMunicipalityScoped"
+            [attr.aria-describedby]="isMunicipalityScoped ? 'sector-lock-note' : null"
+            [ngModel]="selectedSector()"
+            (ngModelChange)="onSectorChange($event)"
+          >
+            <option value="all">All Reserve Sectors</option>
+            <option value="norzagaray">Norzagaray</option>
+            <option value="drt">Doña Remedios Trinidad (DRT)</option>
+            <option value="san_jose_del_monte">San Jose del Monte</option>
+          </select>
+        </div>
+
+        <div class="select-field">
+          <label for="status-filter" class="filter-label">Workflow Status</label>
+          <select
+            id="status-filter"
+            class="ops-select"
+            [ngModel]="selectedStatus()"
+            (ngModelChange)="onStatusFilterChange($event)"
+          >
+            <option value="all">All</option>
+            <option value="new">New</option>
+            <option value="under_review">Under Review</option>
+            <option value="confirmed">Confirmed</option>
+            <option value="false_positive">False Positive</option>
+            <option value="dismissed">Dismissed</option>
+          </select>
+        </div>
+
+        <div class="select-field">
+          <label for="sort-select" class="filter-label">Sort Feed By</label>
+          <select
+            id="sort-select"
+            class="ops-select"
+            [ngModel]="sortBy()"
+            (ngModelChange)="onSortChange($event)"
+          >
+            <option value="severity">Severity (ΔNDVI Drop)</option>
+            <option value="confidence">Confidence Score</option>
+            <option value="recency">Cluster ID (Newest)</option>
+          </select>
+        </div>
       </div>
 
-      <div class="select-field">
-        <label for="sort-select" class="filter-label">Sort Feed By</label>
-        <select
-          id="sort-select"
-          class="ops-select"
-          [ngModel]="sortBy()"
-          (ngModelChange)="onSortChange($event)"
+      <!-- Filter Actions -->
+      <div class="filter-actions-group">
+        <button
+          *ngIf="hasActiveFilters()"
+          type="button"
+          class="ops-action-btn"
+          (click)="resetFilters()"
         >
-          <option value="severity">Severity (ΔNDVI Drop)</option>
-          <option value="confidence">Confidence Score</option>
-          <option value="recency">Cluster ID (Newest)</option>
-        </select>
+          Reset Filters
+        </button>
+
+        <button
+          type="button"
+          class="ops-action-btn btn-scan desktop-scan-trigger"
+          (click)="openScanModal()"
+        >
+          Run New Scan
+        </button>
       </div>
     </div>
   </section>
 
-  <!-- Main Operational Viewport (Sidebar + Fullscreen Map + Inspector Drawer) -->
-  <main class="console-workspace">
-    <!-- Left Alert Feed & Telemetry Sidebar (Desktop Collapsible / Mobile Bottom Sheet) -->
+  <!-- Main Operational Viewport (Sidebar + Map Stage + Inspector Drawer) -->
+  <main class="console-workspace" id="main-content" tabindex="-1">
+    <!-- Left Alert Feed & Telemetry Sidebar -->
     <aside
       class="ops-sidebar"
       [class.collapsed]="sidebarCollapsed()"
@@ -170,42 +223,58 @@
         >
           <span class="pill-bar" aria-hidden="true"></span>
           <span class="pill-text data-mono">
-            {{ mobileSheetExpanded() ? 'Hide Alert Feed' : 'Show Alert Feed (' + filteredClusters().length + ' Clusters)' }}
+            {{
+              mobileSheetExpanded()
+                ? 'Hide Alert Feed'
+                : 'Show Alert Feed (' + filteredClusters().length + ' Clusters)'
+            }}
           </span>
         </button>
       </div>
 
       <div class="sidebar-scroll-content">
-        <!-- Summary Telemetry Strip -->
+        <!-- Summary Telemetry Strip (Risk Pill + 2x2 KPI Grid) -->
         <section class="telemetry-strip" aria-label="Watershed risk summary">
-          <div class="summary-top-row">
+          <div class="summary-header-row">
             <app-risk-badge [level]="riskLevel"></app-risk-badge>
+            <span class="summary-scope-tag data-mono">
+              {{ formatSectorShort(selectedSector()) }}
+            </span>
+          </div>
 
-            <div class="kpi-stack">
-              <div class="kpi-item">
-                <span class="kpi-label">Filtered Clusters</span>
-                <span class="kpi-val data-mono">{{ filteredClusters().length }}</span>
-              </div>
-              <div class="kpi-item">
-                <span class="kpi-label">High-Alert (&le;-0.30)</span>
-                <span class="kpi-val kpi-critical data-mono">{{ criticalClusterCount() }}</span>
-              </div>
-              <div class="kpi-item">
-                <span class="kpi-label">Filtered Loss</span>
-                <span class="kpi-val data-mono">{{ totalFilteredHectares() | number:'1.2-2' }} ha</span>
-              </div>
+          <div class="kpi-grid-2x2">
+            <div class="kpi-item">
+              <span class="kpi-label">Filtered Clusters</span>
+              <span class="kpi-val data-mono">{{ filteredClusters().length }}</span>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">High-Alert (&le;-0.30)</span>
+              <span class="kpi-val kpi-critical data-mono">{{ criticalClusterCount() }}</span>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">Filtered Loss</span>
+              <span class="kpi-val data-mono">{{ totalFilteredHectares() | number:'1.2-2' }} ha</span>
+            </div>
+            <div class="kpi-item">
+              <span class="kpi-label">Steep-Slope (&gt;30&deg;)</span>
+              <span
+                class="kpi-val data-mono"
+                [class.kpi-critical]="steepSlopeAlertCount() > 0"
+              >
+                {{ steepSlopeAlertCount() }}
+              </span>
             </div>
           </div>
 
-          <!-- Quick Action Controls: Re-Scan & Export -->
+          <!-- Quick Action Controls: New Scan & Export -->
           <div class="quick-actions-bar">
             <button
               type="button"
               class="ops-action-btn btn-scan"
               [disabled]="isScanning"
-              (click)="triggerBackendRescan()"
+              (click)="openScanModal()"
             >
-              {{ isScanning ? 'Scanning...' : 'Trigger Re-Scan' }}
+              {{ isScanning ? 'Scanning...' : 'Run New Scan' }}
             </button>
             <button
               type="button"
@@ -230,10 +299,45 @@
             class="scan-feedback"
             [class.tone-error]="scanStatusTone === 'error'"
             [class.tone-success]="scanStatusTone === 'success'"
-            role="status"
+            [attr.role]="scanStatusTone === 'error' ? 'alert' : 'status'"
           >
             {{ scanStatusMessage }}
           </p>
+        </section>
+
+        <!-- Reservoir Operating Bands (Structured Collapsible Telemetry Card) -->
+        <section
+          class="reservoir-card"
+          *ngIf="summary && summary.dam_levels.length > 0"
+          aria-labelledby="dam-heading"
+        >
+          <div class="reservoir-card-header">
+            <div class="reservoir-heading-group">
+              <h2 id="dam-heading" class="section-label">
+                NWRB / PAGASA Reservoir Bands
+              </h2>
+              <span
+                class="reservoir-summary-pill"
+                [ngClass]="'tone-' + reservoirStatusSummary.tone"
+              >
+                {{ reservoirStatusSummary.label }}
+              </span>
+            </div>
+
+            <button
+              type="button"
+              class="collapse-card-btn"
+              (click)="toggleReservoirCard()"
+              [attr.aria-expanded]="reservoirExpanded()"
+              aria-controls="reservoir-gauge-body"
+            >
+              {{ reservoirExpanded() ? 'Collapse' : 'Expand' }}
+            </button>
+          </div>
+
+          <div id="reservoir-gauge-body" *ngIf="reservoirExpanded()">
+            <app-reservoir-gauge [damLevels]="summary.dam_levels"></app-reservoir-gauge>
+          </div>
         </section>
 
         <!-- Detection Alert Feed -->
@@ -250,7 +354,7 @@
           <!-- 1. Loading State -->
           <div class="feed-loading" *ngIf="isLoading" aria-live="polite">
             <p class="status-text">Loading watershed boundary and Sentinel-2 detection clusters...</p>
-            <div class="skeleton-card" *ngFor="let item of [1, 2, 3, 4]"></div>
+            <div class="skeleton-card tanaw-skeleton" *ngFor="let item of [1, 2, 3, 4]"></div>
           </div>
 
           <!-- 2. Error State -->
@@ -268,17 +372,18 @@
           >
             <p class="empty-title">No clusters match current filter criteria.</p>
             <p class="empty-desc">
-              Current threshold is set to
+              Threshold is set to
               <strong class="data-mono">{{ confidenceThreshold() | number:'1.3-3' }}</strong>
-              in sector <strong>{{ formatSectorShort(selectedSector()) }}</strong>.
+              in sector <strong>{{ formatSectorShort(selectedSector()) }}</strong>
+              (status: <strong>{{ selectedStatus() === 'all' ? 'All' : formatWorkflowStatus(selectedStatus()) }}</strong>).
             </p>
             <button
               type="button"
               class="ops-action-btn btn-scan"
-              *ngIf="confidenceThreshold() > 0.5 || selectedSector() !== 'all'"
-              (click)="setThresholdPreset(0.5); onSectorChange('all')"
+              *ngIf="hasActiveFilters()"
+              (click)="resetFilters()"
             >
-              Switch to Surveillance (0.500) &amp; All Sectors
+              Reset Filters
             </button>
           </div>
 
@@ -315,44 +420,27 @@
                   <span>{{ cluster.hectares_lost | number:'1.2-2' }} ha</span>
                   <span>Conf {{ (cluster.confidence_score * 100) | number:'1.1-1' }}%</span>
                   <span class="layer-pill">
-                    {{ cluster.detector_layer === 'both' ? 'BOTH' : 'RULE' }}
+                    {{ formatDetectorBadge(cluster.detector_layer) }}
                   </span>
+                </div>
+
+                <div
+                  class="cluster-row-hazard"
+                  *ngIf="erosionAlertsByEventId().has(cluster.id)"
+                >
+                  <span class="erosion-badge">Erosion Risk (&gt;30&deg;)</span>
                 </div>
 
                 <div class="cluster-row-bot">
                   <span class="coord-text data-mono">{{ formatCoordsShort(cluster) }}</span>
-                  <span class="status-tag data-mono">{{ cluster.status | uppercase }}</span>
+                  <span class="capture-date data-mono">
+                    {{ (cluster.capture_date | date:'yyyy-MM-dd') || 'Date pending' }}
+                  </span>
+                  <span class="status-tag">{{ formatWorkflowStatus(cluster.status) }}</span>
                 </div>
               </button>
             </li>
           </ul>
-        </section>
-
-        <!-- Compact NWRB / PAGASA Reservoir Telemetry -->
-        <section
-          class="dam-levels"
-          *ngIf="summary && summary.dam_levels.length > 0"
-          aria-labelledby="dam-heading"
-        >
-          <h2 id="dam-heading" class="section-label">NWRB / PAGASA Reservoir Levels</h2>
-          <div class="dam-row" *ngFor="let dam of summary.dam_levels">
-            <div class="dam-header">
-              <span class="dam-name">{{ dam.dam_name }}</span>
-              <span class="dam-percent data-mono">
-                {{ dam.level_m | number:'1.2-2' }} m ({{ damPercent(dam.dam_name, dam.level_m) }}%)
-              </span>
-            </div>
-            <div class="bar-track">
-              <div
-                class="bar-fill"
-                [ngClass]="damBarClass(damPercent(dam.dam_name, dam.level_m))"
-                [style.width.%]="damPercent(dam.dam_name, dam.level_m)"
-              ></div>
-            </div>
-          </div>
-          <p class="hint">
-            Percentage uses reference operating maximums; verify official spillway elevations via PAGASA.
-          </p>
         </section>
       </div>
     </aside>
@@ -375,6 +463,7 @@
             type="button"
             class="map-tool-btn"
             [class.active]="baseLayerMode() === 'topo'"
+            [attr.aria-pressed]="baseLayerMode() === 'topo'"
             (click)="setBaseLayer('topo')"
           >
             Topographic
@@ -383,9 +472,47 @@
             type="button"
             class="map-tool-btn"
             [class.active]="baseLayerMode() === 'satellite'"
+            [attr.aria-pressed]="baseLayerMode() === 'satellite'"
             (click)="setBaseLayer('satellite')"
           >
             Satellite
+          </button>
+        </div>
+
+        <!-- Predictive Intelligence Overlays Segmented Group -->
+        <div
+          class="layer-switch-group overlay-toggle-group"
+          role="group"
+          aria-label="Map data overlays"
+        >
+          <button
+            type="button"
+            class="map-tool-btn overlay-toggle-btn"
+            [class.active]="showDetectionsOverlay()"
+            [attr.aria-pressed]="showDetectionsOverlay()"
+            (click)="toggleDetectionsOverlay()"
+          >
+            Detections
+          </button>
+          <button
+            type="button"
+            class="map-tool-btn overlay-toggle-btn"
+            [class.active]="showThreatOverlay()"
+            [attr.aria-pressed]="showThreatOverlay()"
+            [disabled]="isLoadingThreatOverlay()"
+            (click)="toggleThreatOverlay()"
+          >
+            {{ isLoadingThreatOverlay() ? 'Loading Threats...' : 'Imminent Threat Zones' }}
+          </button>
+          <button
+            type="button"
+            class="map-tool-btn overlay-toggle-btn"
+            [class.active]="showCorridorsOverlay()"
+            [attr.aria-pressed]="showCorridorsOverlay()"
+            [disabled]="isLoadingCorridorsOverlay()"
+            (click)="toggleCorridorsOverlay()"
+          >
+            {{ isLoadingCorridorsOverlay() ? 'Loading Corridors...' : 'Access Corridors' }}
           </button>
         </div>
 
@@ -398,6 +525,22 @@
         </button>
       </div>
 
+      <div
+        *ngIf="overlayNotice()"
+        class="map-overlay-notice"
+        role="alert"
+      >
+        <span>{{ overlayNotice() }}</span>
+        <button
+          type="button"
+          class="notice-dismiss-btn"
+          (click)="overlayNotice.set('')"
+          aria-label="Dismiss overlay notice"
+        >
+          Dismiss
+        </button>
+      </div>
+
       <!-- Leaflet Map Container -->
       <div
         #mapViewport
@@ -406,24 +549,74 @@
         aria-label="Angat Watershed Proclamation boundary and tree loss clusters"
       ></div>
 
-      <!-- Floating Bottom-Left Operational Map Legend -->
+      <!-- Floating Bottom-Left Collapsible Operational Map Legend -->
       <div class="map-legend" aria-label="Map symbology legend">
-        <p class="legend-title">Disturbance Symbology</p>
-        <div class="legend-item">
-          <span class="legend-dot dot-critical" aria-hidden="true"></span>
-          <span>High Alert (ΔNDVI &le; -0.30)</span>
+        <div class="legend-header">
+          <p class="legend-title">Map Legend</p>
+          <button
+            type="button"
+            class="legend-toggle-btn"
+            (click)="toggleLegend()"
+            [attr.aria-expanded]="legendExpanded()"
+            aria-controls="map-legend-body"
+          >
+            Legend: {{ legendExpanded() ? 'Hide' : 'Show' }}
+          </button>
         </div>
-        <div class="legend-item">
-          <span class="legend-dot dot-watch" aria-hidden="true"></span>
-          <span>Watch (-0.30 &lt; ΔNDVI &le; -0.20)</span>
-        </div>
-        <div class="legend-item">
-          <span class="legend-dot dot-minor" aria-hidden="true"></span>
-          <span>Minor Shift (&gt; -0.20)</span>
-        </div>
-        <div class="legend-item">
-          <span class="legend-line" aria-hidden="true"></span>
-          <span>Angat Reserve Perimeter</span>
+
+        <div id="map-legend-body" class="legend-body" *ngIf="legendExpanded()">
+          <ng-container *ngIf="showDetectionsOverlay()">
+            <p class="legend-group-label">Detections</p>
+            <div class="legend-item">
+              <span class="legend-dot dot-critical" aria-hidden="true"></span>
+              <span>High Alert (ΔNDVI &le; -0.30)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot dot-watch" aria-hidden="true"></span>
+              <span>Watch (-0.30 &lt; ΔNDVI &le; -0.20)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot dot-minor" aria-hidden="true"></span>
+              <span>Minor Shift (&gt; -0.20)</span>
+            </div>
+          </ng-container>
+
+          <ng-container *ngIf="showThreatOverlay()">
+            <p class="legend-group-label">Threat Matrix Tiers</p>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-imminent" aria-hidden="true"></span>
+              <span>Imminent Threat (&ge; 75/100)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-high" aria-hidden="true"></span>
+              <span>High Threat (55 to 74/100)</span>
+            </div>
+            <div class="legend-item">
+              <span class="legend-swatch swatch-moderate" aria-hidden="true"></span>
+              <span>Moderate Threat (35 to 54/100)</span>
+            </div>
+          </ng-container>
+
+          <ng-container *ngIf="showCorridorsOverlay()">
+            <p class="legend-group-label">Access Infrastructure</p>
+            <div class="legend-item">
+              <span class="legend-line line-corridor" aria-hidden="true"></span>
+              <span>Access Corridor (Road / Trail)</span>
+            </div>
+          </ng-container>
+
+          <ng-container *ngIf="activeFlowPath() as flow">
+            <p class="legend-group-label">Downstream Runoff Path</p>
+            <div class="legend-item">
+              <span class="legend-line line-runoff" aria-hidden="true"></span>
+              <span>Runoff to {{ flow.damName }} ({{ formatWorkflowStatus(flow.riskTier) }})</span>
+            </div>
+          </ng-container>
+
+          <div class="legend-item">
+            <span class="legend-line" aria-hidden="true"></span>
+            <span>Angat Reserve Perimeter</span>
+          </div>
         </div>
       </div>
     </section>
@@ -432,9 +625,122 @@
     <app-detection-inspector
       *ngIf="selectedCluster()"
       [cluster]="selectedCluster()"
+      [erosionAlert]="selectedErosionAlert()"
       (closeInspector)="closeInspector()"
       (centerOnCluster)="centerMapOnCluster($event)"
       (statusUpdated)="onClusterStatusUpdated($event)"
+      (flowPathSelected)="onFlowPathSelected($event)"
+      (erosionAlertUpdated)="onErosionAlertUpdated($event)"
     ></app-detection-inspector>
   </main>
+
+  <!-- Run Satellite Scan Modal (T1 Baseline & T2 Monitor Pass Acquisition Dates) -->
+  <div
+    *ngIf="scanModalOpen()"
+    class="scan-modal-backdrop"
+    (click)="closeScanModal()"
+  >
+    <div
+      class="scan-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="scan-modal-title"
+      (click)="$event.stopPropagation()"
+    >
+      <div class="scan-modal-header">
+        <h2 id="scan-modal-title" class="scan-modal-title">
+          Run Satellite Scan
+        </h2>
+        <button
+          #scanModalCloseBtn
+          type="button"
+          class="modal-close-btn"
+          [disabled]="isScanning"
+          (click)="closeScanModal()"
+          aria-label="Close Run Satellite Scan dialog"
+        >
+          Close
+        </button>
+      </div>
+
+      <p class="scan-modal-desc">
+        Configure T1 Baseline Pass and T2 Monitor Pass Sentinel-2 acquisition windows to queue a bi-temporal canopy change scan.
+      </p>
+
+      <div class="scan-modal-form">
+        <div class="scan-date-block">
+          <label for="scan-t1-start" class="filter-label">T1 Baseline Pass</label>
+          <div class="date-inputs">
+            <input
+              id="scan-t1-start"
+              type="date"
+              class="date-input data-mono"
+              [ngModel]="scanBaselineStart()"
+              (ngModelChange)="scanBaselineStart.set($event)"
+              aria-label="T1 baseline start date"
+            />
+            <span class="date-sep">to</span>
+            <input
+              id="scan-t1-end"
+              type="date"
+              class="date-input data-mono"
+              [ngModel]="scanBaselineEnd()"
+              (ngModelChange)="scanBaselineEnd.set($event)"
+              aria-label="T1 baseline end date"
+            />
+          </div>
+        </div>
+
+        <div class="scan-date-block">
+          <label for="scan-t2-start" class="filter-label">T2 Monitor Pass</label>
+          <div class="date-inputs">
+            <input
+              id="scan-t2-start"
+              type="date"
+              class="date-input data-mono"
+              [ngModel]="scanMonitorStart()"
+              (ngModelChange)="scanMonitorStart.set($event)"
+              aria-label="T2 monitor pass start date"
+            />
+            <span class="date-sep">to</span>
+            <input
+              id="scan-t2-end"
+              type="date"
+              class="date-input data-mono"
+              [ngModel]="scanMonitorEnd()"
+              (ngModelChange)="scanMonitorEnd.set($event)"
+              aria-label="T2 monitor pass end date"
+            />
+          </div>
+        </div>
+
+        <p
+          *ngIf="scanStatusMessage && scanStatusTone === 'error'"
+          class="scan-feedback tone-error"
+          role="alert"
+        >
+          {{ scanStatusMessage }}
+        </p>
+      </div>
+
+      <div class="scan-modal-actions">
+        <button
+          type="button"
+          class="ops-action-btn modal-btn"
+          [disabled]="isScanning"
+          (click)="closeScanModal()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="ops-action-btn btn-scan modal-btn"
+          [disabled]="isScanning || !scanMonitorStart() || !scanMonitorEnd()"
+          (click)="triggerBackendRescan()"
+        >
+          {{ isScanning ? 'Submitting Scan...' : 'Submit Satellite Scan' }}
+        </button>
+      </div>
+    </div>
+  </div>
 </div>
