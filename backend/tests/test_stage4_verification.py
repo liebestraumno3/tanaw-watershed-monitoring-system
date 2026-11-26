@@ -96,7 +96,7 @@ def test_single_alembic_head_and_compound_hazard_co_occurrence_scoring(
     script = ScriptDirectory.from_config(alembic_cfg)
     heads = script.get_heads()
     assert len(heads) == 1
-    assert heads[0] == "f1a4b9c8d2e7"
+    assert heads[0] == "a7b3c9d1e5f2"
 
     rev = script.get_revision("f1a4b9c8d2e7")
     assert rev is not None and rev.down_revision == "e5f9c2d4a8b1"

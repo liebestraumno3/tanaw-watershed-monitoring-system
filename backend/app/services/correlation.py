@@ -7,11 +7,14 @@ a time window, not a causal claim. Never label this "caused by" in any
 API response or frontend copy — "correlated" / "co-occurrence" only.
 """
 from datetime import datetime, timedelta, timezone
+import logging
 import math
 from sqlalchemy.orm import Session
 
 from app.models.models import DegradationEvent, DamLevel, FloodReport, Alert, NdviScene
 from app.core.enums import AlertSeverity, AlertStatus, Municipality
+
+logger = logging.getLogger(__name__)
 
 CORRELATION_WINDOW_DAYS = 14
 DAM_DROP_THRESHOLD_M = 0.5  # meters — calibrate against real dam data once available
@@ -143,4 +146,26 @@ def correlate_event(db: Session, event: DegradationEvent, municipality) -> Alert
     db.add(alert)
     db.commit()
     db.refresh(alert)
+
+    if event.slope_deg is not None and float(event.slope_deg) > 30.0:
+        try:
+            from app.services.microclimate import evaluate_erosion_landslide_risk
+
+            with db.begin_nested():
+                evaluate_erosion_landslide_risk(
+                    db,
+                    event,
+                    resolved_municipality,
+                    primary_alert=alert,
+                    commit=False,
+                )
+            db.commit()
+            db.refresh(alert)
+        except (ImportError, Exception) as exc:
+            logger.warning(
+                "Erosion/landslide risk evaluation failed for event %s: %s",
+                event.id,
+                exc,
+            )
+
     return alert

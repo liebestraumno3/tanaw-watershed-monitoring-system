@@ -44,3 +44,29 @@ class Office(str, enum.Enum):
     PDRRMO = "pdrrmo"
     DRRMO = "drrmo"
     DENR = "denr"
+
+
+class ThreatTier(str, enum.Enum):
+    LOW = "low"
+    MODERATE = "moderate"
+    HIGH = "high"
+    IMMINENT = "imminent"
+
+
+class CorridorType(str, enum.Enum):
+    HIGHWAY = "highway"
+    PROVINCIAL_ROAD = "provincial_road"
+    LOGGING_TRAIL = "logging_trail"
+    RIVER_ACCESS = "river_access"
+
+
+class RunoffRiskTier(str, enum.Enum):
+    LOW = "low"
+    MODERATE = "moderate"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class EnvironmentalAlertType(str, enum.Enum):
+    EROSION_LANDSLIDE = "erosion_landslide"
+    MICROCLIMATE_DEGRADATION = "microclimate_degradation"

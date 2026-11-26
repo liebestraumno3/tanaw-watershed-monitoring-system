@@ -48,6 +48,7 @@ from app.core.security import hash_password
 from app.db.base import Base
 from app.db.session import SessionLocal, engine
 from app.models.models import (
+    AccessCorridor,
     Alert,
     DamLevel,
     DegradationEvent,
@@ -63,6 +64,7 @@ from app.services.ml_persistence import (
     upsert_municipality_boundaries,
     upsert_watershed_boundary,
 )
+from app.services.spatial_utils import upsert_access_corridors
 
 DEFAULT_PASSWORD = os.getenv("DEMO_PASSWORD", "Tanaw@2026!")
 
@@ -80,6 +82,11 @@ def seed_municipality_boundaries(db) -> list[MunicipalityBoundary]:
 def seed_reference_boundaries(db) -> tuple[WatershedBoundary, list[MunicipalityBoundary]]:
     """Idempotently seed both watershed_boundary and municipality_boundaries."""
     return bootstrap_reference_boundaries(db)
+
+
+def seed_access_corridors(db) -> list[AccessCorridor]:
+    """Idempotently seed Angat perimeter road and logging access corridors."""
+    return upsert_access_corridors(db)
 
 
 def seed_dam_levels(db) -> int:
@@ -421,6 +428,8 @@ def main() -> None:
             f"      OK -> {len(mun_boundaries)} MunicipalityBoundary polygons "
             f"({', '.join(mb.name for mb in mun_boundaries)})"
         )
+        corridors = seed_access_corridors(db)
+        print(f"      OK -> {len(corridors)} AccessCorridor perimeter lines")
 
         # 3. Seed Dam Levels & Floods
         print("[3/5] Seeding NWRB/PAGASA Dam water levels & NDRRMC Floods...")

@@ -86,9 +86,10 @@ def test_alembic_migration_chain_and_upgrade_downgrade(tmp_path: Path) -> None:
     script = ScriptDirectory.from_config(cfg)
 
     heads = script.get_heads()
-    assert heads == ["f1a4b9c8d2e7"]
+    assert heads == ["a7b3c9d1e5f2"]
     revs = [rev.revision for rev in script.walk_revisions()]
     assert revs == [
+        "a7b3c9d1e5f2",
         "f1a4b9c8d2e7",
         "e5f9c2d4a8b1",
         "d4e2b8f1a9c3",

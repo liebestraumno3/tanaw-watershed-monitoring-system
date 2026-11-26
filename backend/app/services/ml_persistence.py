@@ -1007,9 +1007,12 @@ def upsert_municipality_boundaries(db: Session) -> list[MunicipalityBoundary]:
 def bootstrap_reference_boundaries(
     db: Session,
 ) -> tuple[WatershedBoundary, list[MunicipalityBoundary]]:
-    """Idempotently bootstrap watershed_boundary and municipality_boundaries."""
+    """Idempotently bootstrap watershed_boundary, municipality_boundaries, and corridors."""
+    from app.services.spatial_utils import upsert_access_corridors
+
     watershed = upsert_watershed_boundary(db)
     municipalities = upsert_municipality_boundaries(db)
+    upsert_access_corridors(db)
     return watershed, municipalities
 
 
@@ -1908,8 +1911,8 @@ def persist_scene_result(
             if persisted_records is not None:
                 persisted_records.append((event, candidate, geometry_wkt))
 
+            resolved_municipality = resolve_event_municipality(db, geometry_wkt)
             if correlate_alerts:
-                resolved_municipality = resolve_event_municipality(db, geometry_wkt)
                 try:
                     from app.services.correlation import correlate_event
 
@@ -1919,6 +1922,44 @@ def persist_scene_result(
                         "Alert correlation failed for event %s (%s): %s",
                         event.id,
                         resolved_municipality.value,
+                        exc,
+                    )
+
+            if event.detector_layer in {DetectorLayer.RANDOM_FOREST, DetectorLayer.BOTH}:
+                try:
+                    from app.services.hydrology import trigger_rf_runoff_simulation
+
+                    with db.begin_nested():
+                        trigger_rf_runoff_simulation(
+                            db, event, resolved_municipality, commit=False
+                        )
+                except (ImportError, Exception) as exc:
+                    logger.warning(
+                        "RF runoff simulation hook skipped/failed for event %s: %s",
+                        event.id,
+                        exc,
+                    )
+
+            if (
+                not correlate_alerts
+                and event.slope_deg is not None
+                and float(event.slope_deg) > 30.0
+            ):
+                try:
+                    from app.services.microclimate import evaluate_erosion_landslide_risk
+
+                    with db.begin_nested():
+                        evaluate_erosion_landslide_risk(
+                            db,
+                            event,
+                            resolved_municipality,
+                            primary_alert=None,
+                            commit=False,
+                        )
+                except (ImportError, Exception) as exc:
+                    logger.warning(
+                        "Erosion/landslide hook skipped/failed for event %s: %s",
+                        event.id,
                         exc,
                     )
         db.commit()

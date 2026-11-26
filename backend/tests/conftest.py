@@ -21,7 +21,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 # Setup test database file paths
-test_dir = Path(tempfile.gettempdir()) / "tanaw_pytest"
+test_dir = Path(tempfile.gettempdir()) / f"tanaw_pytest_{os.getpid()}"
 test_dir.mkdir(parents=True, exist_ok=True)
 template_db_path = test_dir / "tanaw_test_template.db"
 test_db_path = test_dir / "tanaw_test.db"
@@ -57,6 +57,7 @@ def setup_test_template_db():
     try:
         seed_demo_data.seed_watershed_boundary(db)
         seed_demo_data.seed_municipality_boundaries(db)
+        seed_demo_data.seed_access_corridors(db)
         seed_demo_data.seed_dam_levels(db)
         seed_demo_data.seed_flood_reports(db)
         seed_demo_data.seed_users(db)

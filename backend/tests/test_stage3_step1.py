@@ -116,7 +116,7 @@ def test_alembic_e5f9c2d4a8b1_feature_snapshot_upgrade_downgrade(tmp_path: Path)
     script = ScriptDirectory.from_config(cfg)
 
     heads = script.get_heads()
-    assert heads == ["f1a4b9c8d2e7"]
+    assert heads == ["a7b3c9d1e5f2"]
     revs = [rev.revision for rev in script.walk_revisions()]
     assert "e5f9c2d4a8b1" in revs
 

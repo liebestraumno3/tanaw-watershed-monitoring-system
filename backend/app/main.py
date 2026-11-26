@@ -20,7 +20,15 @@ from app.api.routers import (
     flood_reports,
     scenes,
 )
-from app.api.routers import dashboard, imagery, notifications, public
+from app.api.routers import (
+    dashboard,
+    imagery,
+    notifications,
+    public,
+    threat_matrix,
+    hydrology,
+    microclimate,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +75,13 @@ app.include_router(dashboard.router, prefix="/dashboard", tags=["dashboard"])
 app.include_router(imagery.router, prefix="/imagery", tags=["imagery"])
 app.include_router(notifications.router, prefix="/notifications", tags=["notifications"])
 app.include_router(public.router, prefix="/public", tags=["public"])
+app.include_router(threat_matrix.router, prefix="/threat-matrix", tags=["threat-matrix"])
+app.include_router(hydrology.router, prefix="/hydrology", tags=["hydrology"])
+app.include_router(
+    microclimate.router,
+    prefix="/environmental-alerts",
+    tags=["environmental-alerts"],
+)
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
