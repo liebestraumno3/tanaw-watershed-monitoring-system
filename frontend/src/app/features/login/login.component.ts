@@ -1,5 +1,6 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -17,28 +18,32 @@ export class LoginComponent {
   isLoading = false;
   errorMessage = '';
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly router: Router
+  ) {}
 
   onSubmit(): void {
-    if (!this.email || !this.password) {
-      this.errorMessage = 'Please enter both email and password.';
+    const trimmedEmail = this.email.trim();
+    if (!trimmedEmail || !this.password) {
+      this.errorMessage = 'Enter both your office email and password.';
       return;
     }
 
     this.isLoading = true;
     this.errorMessage = '';
 
-    this.authService.login(this.email, this.password).subscribe({
+    this.authService.login(trimmedEmail, this.password).subscribe({
       next: () => {
         this.isLoading = false;
-        this.router.navigate(['/dashboard']);
+        void this.router.navigate(['/dashboard']);
       },
-      error: (err) => {
+      error: (err: unknown) => {
         this.isLoading = false;
-        if (err.status === 401) {
+        if (err instanceof HttpErrorResponse && err.status === 401) {
           this.errorMessage = 'Invalid email or password.';
         } else {
-          this.errorMessage = 'Something went wrong. Please try again.';
+          this.errorMessage = 'Unable to reach the authentication service. Please try again.';
         }
       },
     });

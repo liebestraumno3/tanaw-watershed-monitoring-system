@@ -12,9 +12,14 @@ export type RiskLevel = 'normal' | 'watch' | 'elevated';
 })
 export class RiskBadgeComponent {
   @Input() level: RiskLevel = 'normal';
-  @Input() subtitle = 'FLOOD RISK';
+  @Input() subtitle = 'Watershed Risk';
 
   get label(): string {
-    return this.level.toUpperCase();
+    const labels: Record<RiskLevel, string> = {
+      normal: 'Normal',
+      watch: 'Watch',
+      elevated: 'Elevated',
+    };
+    return labels[this.level] ?? 'Normal';
   }
 }

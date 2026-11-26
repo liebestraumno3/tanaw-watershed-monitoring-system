@@ -1,74 +1,70 @@
 .risk-badge {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  flex-shrink: 0;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-badge);
+  border: 1px solid var(--color-border-strong);
+  min-width: 120px;
+  flex-shrink: 0;
 }
 
-.ring {
-  position: absolute;
-  border-radius: 50%;
-  border-style: dashed;
+.status-indicator {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
 }
 
-.ring-outer {
-  width: 96px;
-  height: 96px;
-  border-width: 1px;
-  opacity: 0.45;
-}
-
-.ring-mid {
-  width: 80px;
-  height: 80px;
-  border-width: 1px;
-  opacity: 0.65;
-}
-
-.ring-inner {
-  width: 66px;
-  height: 66px;
-  border-style: solid;
-  border-width: 2px;
-  border-radius: 50%;
+.risk-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: var(--color-card-bg);
+  gap: 2px;
+  min-width: 0;
+}
 
-  .label {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 0.72rem;
-    margin: 0;
-    letter-spacing: 0.03em;
-  }
+.subtitle {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
 
-  .subtitle {
-    font-family: var(--font-body);
-    font-size: 0.5rem;
-    font-weight: 600;
-    margin: 2px 0 0;
-    letter-spacing: 0.04em;
-    color: var(--color-moss-strong);
-  }
+.label {
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.2;
 }
 
 .risk-normal {
-  .ring { border-color: var(--color-canopy); }
-  .ring-inner .label { color: var(--color-canopy); }
+  background: var(--color-canopy-surface);
+  border-color: var(--color-canopy);
+  color: var(--color-canopy);
+
+  .status-indicator {
+    background: var(--color-canopy);
+  }
 }
 
 .risk-watch {
-  .ring { border-color: var(--color-watch-amber); }
-  .ring-inner .label { color: var(--color-watch-amber-ink); }
+  background: var(--color-watch-amber-surface);
+  border-color: var(--color-watch-amber);
+  color: var(--color-watch-amber-ink);
+
+  .status-indicator {
+    background: var(--color-watch-amber);
+  }
 }
 
 .risk-elevated {
-  .ring { border-color: var(--color-alert-terracotta); }
-  .ring-inner .label { color: var(--color-alert-terracotta-ink); }
+  background: var(--color-alert-terracotta-surface);
+  border-color: var(--color-alert-terracotta);
+  color: var(--color-alert-terracotta-ink);
+
+  .status-indicator {
+    background: var(--color-alert-terracotta);
+  }
 }

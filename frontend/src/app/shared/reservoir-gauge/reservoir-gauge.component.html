@@ -1,0 +1,62 @@
+<div class="reservoir-gauge-list" *ngIf="gauges.length > 0">
+  <article class="gauge-card" *ngFor="let gauge of gauges">
+    <div class="gauge-header">
+      <div class="gauge-title-block">
+        <span class="dam-name">{{ gauge.damName }}</span>
+        <span class="reading-date data-mono">{{ gauge.readingDateLabel }}</span>
+      </div>
+      <span class="status-pill" [ngClass]="'tone-' + gauge.tone">
+        {{ gauge.statusLabel }}
+      </span>
+    </div>
+
+    <div class="gauge-readout-row">
+      <span class="level-value data-mono">{{ gauge.levelM | number:'1.2-2' }} m</span>
+      <span class="scale-range data-mono">
+        {{ gauge.scaleMin | number:'1.1-1' }} m to {{ gauge.scaleMax | number:'1.1-1' }} m
+      </span>
+    </div>
+
+    <div
+      class="band-track"
+      role="meter"
+      [attr.aria-label]="gauge.damName + ' water elevation in meters'"
+      [attr.aria-valuemin]="gauge.scaleMin"
+      [attr.aria-valuemax]="gauge.scaleMax"
+      [attr.aria-valuenow]="gauge.levelM"
+      [attr.aria-valuetext]="(gauge.levelM | number:'1.2-2') + ' meters, ' + gauge.statusLabel"
+    >
+      <div
+        class="band-fill"
+        [ngClass]="'tone-' + gauge.tone"
+        [style.width.%]="gauge.levelPct"
+      ></div>
+
+      <span
+        class="band-marker marker-min-op"
+        [style.left.%]="gauge.minOpPct"
+        [attr.title]="'Min Operating: ' + gauge.minOp + ' m'"
+        aria-hidden="true"
+      ></span>
+
+      <span
+        class="band-marker marker-normal-high"
+        [style.left.%]="gauge.normalHighPct"
+        [attr.title]="'Normal High / Spill: ' + gauge.normalHigh + ' m'"
+        aria-hidden="true"
+      ></span>
+
+      <span
+        class="level-needle"
+        [ngClass]="'tone-' + gauge.tone"
+        [style.left.%]="gauge.levelPct"
+        aria-hidden="true"
+      ></span>
+    </div>
+
+    <div class="threshold-legend">
+      <span class="threshold-item data-mono">Min Op {{ gauge.minOp | number:'1.1-1' }}m</span>
+      <span class="threshold-item data-mono">Normal High {{ gauge.normalHigh | number:'1.1-1' }}m</span>
+    </div>
+  </article>
+</div>

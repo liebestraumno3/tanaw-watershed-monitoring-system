@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
 :root {
   --color-canopy: #1B4332;
   --color-canopy-surface: #E8F1EC;
@@ -16,13 +14,14 @@
   --color-ink: #1C2321;
   --color-card-bg: #FFFFFF;
   --color-border: #DDE3DC;
-  --color-border-strong: #94A89F;
+  --color-border-subtle: #C8D3CD;
+  --color-border-strong: #5F746C;
 
-  --font-display: 'Public Sans', sans-serif;
-  --font-body: 'Inter', sans-serif;
-  --font-mono: 'IBM Plex Mono', monospace;
+  --font-display: 'Public Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'Public Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-  // 8px base spacing scale — per UI/UX Cheatsheet §1.4. Only use these values.
+  // 8px base spacing scale (DESIGN.md Section 4)
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -33,19 +32,24 @@
 
   --radius-card: 8px;
   --radius-badge: 4px;
+  --radius-control: 4px;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
   background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3 {
+h1, h2, h3, h4 {
   font-family: var(--font-display);
   margin: 0;
 }
@@ -53,16 +57,61 @@ h1, h2, h3 {
 button,
 a,
 input,
-select {
+select,
+textarea,
+[tabindex] {
   &:focus-visible {
     outline: 2px solid var(--color-canopy);
     outline-offset: 2px;
   }
 }
 
+.skip-link {
+  position: absolute;
+  top: -100px;
+  left: var(--space-4);
+  z-index: 2000;
+  background: var(--color-basin-navy);
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: var(--radius-control);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:focus {
+    top: var(--space-2);
+    outline: 2px solid var(--color-watch-amber);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes tanaw-skeleton-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.tanaw-skeleton {
+  background: #DDE3DC;
+  border-radius: var(--radius-badge);
+  animation: tanaw-skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tanaw-skeleton {
+    animation: none;
+  }
+}
+
 .app-header {
   background: var(--color-basin-navy);
-  color: white;
+  color: #FFFFFF;
   padding: var(--space-3) var(--space-6);
   display: flex;
   align-items: center;
@@ -74,7 +123,7 @@ select {
     gap: var(--space-2);
     font-family: var(--font-display);
     font-weight: 700;
-    font-size: 1.1rem;
+    font-size: 1.125rem;
     letter-spacing: 0.02em;
   }
 
@@ -99,22 +148,25 @@ select {
     display: flex;
     align-items: center;
     gap: var(--space-4);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
   }
 
   a, button {
-    color: white;
+    color: #FFFFFF;
     font-family: var(--font-body);
-    font-size: 0.85rem;
+    font-size: 0.875rem;
     text-decoration: none;
     background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.25);
+    border: 1px solid rgba(255, 255, 255, 0.35);
     padding: var(--space-2) var(--space-3);
-    border-radius: var(--radius-card);
+    border-radius: var(--radius-control);
     cursor: pointer;
     min-height: 36px;
 
-    &:hover { background: rgba(255, 255, 255, 0.18); }
+    &:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
     &:focus-visible {
       outline: 2px solid #FFFFFF;
       outline-offset: 2px;
@@ -124,20 +176,7 @@ select {
 
 .data-mono {
   font-family: var(--font-mono);
-}
-
-.logo-placeholder {
-  width: 28px;
-  height: 28px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.45);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.55rem;
-  font-family: var(--font-body);
-  color: #E2E8F0;
-  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 // Operational Leaflet overrides for high-contrast topographic legibility
@@ -149,7 +188,7 @@ select {
 .tanaw-map-tooltip {
   background: var(--color-basin-navy);
   color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: var(--radius-badge);
   padding: var(--space-1) var(--space-2);
   font-family: var(--font-mono);

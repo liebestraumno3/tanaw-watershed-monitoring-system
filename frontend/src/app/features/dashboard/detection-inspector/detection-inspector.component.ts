@@ -13,7 +13,11 @@ import {
   DetectionCluster,
   EventDossier,
 } from '../dashboard.service';
-import { formatLatLng } from '../../../core/utils/geo.utils';
+import {
+  formatLatLng,
+  GeoJsonGeometry,
+} from '../../../core/utils/geo.utils';
+import { ErosionAlertProperties } from '../../../core/services/predictive-intelligence.service';
 
 @Component({
   selector: 'app-detection-inspector',
@@ -24,6 +28,7 @@ import { formatLatLng } from '../../../core/utils/geo.utils';
 })
 export class DetectionInspectorComponent implements OnChanges {
   @Input() cluster: DetectionCluster | null = null;
+  @Input() erosionAlert: ErosionAlertProperties | null = null;
   @Output() closeInspector = new EventEmitter<void>();
   @Output() centerOnCluster = new EventEmitter<DetectionCluster>();
   @Output() statusUpdated = new EventEmitter<{
@@ -31,6 +36,12 @@ export class DetectionInspectorComponent implements OnChanges {
     status: string;
     reviewed: boolean;
   }>();
+  @Output() flowPathSelected = new EventEmitter<{
+    line: GeoJsonGeometry | null;
+    damName: string;
+    riskTier: string;
+  } | null>();
+  @Output() erosionAlertUpdated = new EventEmitter<ErosionAlertProperties>();
 
   dossier: EventDossier | null = null;
   isLoadingDossier = false;

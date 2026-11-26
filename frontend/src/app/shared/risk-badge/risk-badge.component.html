@@ -1,8 +1,7 @@
-<div class="risk-badge" [ngClass]="'risk-' + level">
-  <div class="ring ring-outer"></div>
-  <div class="ring ring-mid"></div>
-  <div class="ring ring-inner">
-    <p class="label">{{ label }}</p>
-    <p class="subtitle">{{ subtitle }}</p>
+<div class="risk-badge" [ngClass]="'risk-' + level" role="status" [attr.aria-label]="subtitle + ': ' + label">
+  <span class="status-indicator" aria-hidden="true"></span>
+  <div class="risk-copy">
+    <span class="subtitle">{{ subtitle }}</span>
+    <span class="label">{{ label }}</span>
   </div>
 </div>

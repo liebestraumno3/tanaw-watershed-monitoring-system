@@ -1,0 +1,15 @@
+<app-header *ngIf="isAuthenticated" subtitle="Route Not Found"></app-header>
+
+<main id="main-content" class="not-found-page">
+  <section class="not-found-card" aria-labelledby="not-found-heading">
+    <p class="code-tag data-mono">HTTP 404</p>
+    <h1 id="not-found-heading">Page Not Found</h1>
+    <p class="message">
+      The requested watershed console route does not exist or has moved.
+    </p>
+    <div class="actions">
+      <a class="action-link primary" routerLink="/dashboard">Return to Map Console</a>
+      <a class="action-link secondary" routerLink="/alerts">Open Alerts</a>
+    </div>
+  </section>
+</main>

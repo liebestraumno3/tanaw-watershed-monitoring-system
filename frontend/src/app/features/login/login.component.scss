@@ -13,18 +13,22 @@
   border-radius: var(--radius-card);
   padding: var(--space-8);
   width: 100%;
-  max-width: 380px;
-  box-shadow: 0 4px 16px rgba(27, 38, 59, 0.08);
+  max-width: 400px;
 }
 
 .brand {
   text-align: center;
   margin-bottom: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
 
   h1 {
     font-family: var(--font-display);
-    font-size: 1.75rem;
+    font-size: 1.625rem;
     font-weight: 700;
+    letter-spacing: 0.04em;
     color: var(--color-basin-navy);
     margin: 0;
   }
@@ -33,22 +37,36 @@
     font-family: var(--font-body);
     font-size: 0.875rem;
     color: var(--color-moss-strong);
-    margin-top: var(--space-1);
+    margin: 0;
   }
+}
+
+.emblem-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-badge);
+  background: var(--color-basin-navy);
 }
 
 form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-4);
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 label {
   font-family: var(--font-body);
-  font-size: 0.8rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--color-ink);
-  margin-top: var(--space-2);
 }
 
 input {
@@ -56,9 +74,10 @@ input {
   min-height: 44px;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-card);
-  font-size: 0.95rem;
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
   color: var(--color-ink);
+  background: var(--color-card-bg);
 
   &:focus-visible {
     outline: 2px solid var(--color-canopy);
@@ -68,6 +87,7 @@ input {
 
   &:disabled {
     background: var(--color-bg);
+    cursor: not-allowed;
   }
 }
 
@@ -75,26 +95,28 @@ input {
   color: var(--color-alert-terracotta-ink);
   background: var(--color-alert-terracotta-surface);
   border: 1px solid var(--color-alert-terracotta);
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-badge);
-  font-size: 0.85rem;
-  margin: var(--space-2) 0 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  margin: 0;
 }
 
 button {
-  margin-top: var(--space-4);
   min-height: 44px;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-4);
   background: var(--color-basin-navy);
   color: #FFFFFF;
   border: 1px solid var(--color-basin-navy);
-  border-radius: var(--radius-card);
+  border-radius: var(--radius-control);
+  font-size: 0.9375rem;
   font-weight: 600;
   font-family: var(--font-body);
   cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
 
   &:disabled {
-    opacity: 0.6;
+    opacity: 0.5;
     cursor: not-allowed;
   }
 
@@ -102,12 +124,20 @@ button {
     background: var(--color-canopy);
     border-color: var(--color-canopy);
   }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-canopy);
+    outline-offset: 2px;
+  }
 }
 
 .about-note {
   display: block;
   text-align: center;
-  margin-top: var(--space-4);
-  font-size: 0.78rem;
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  font-size: 0.75rem;
   color: var(--color-moss-strong);
+  line-height: 1.4;
 }

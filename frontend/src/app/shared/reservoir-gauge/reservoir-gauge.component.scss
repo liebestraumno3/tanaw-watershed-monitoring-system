@@ -1,0 +1,164 @@
+.reservoir-gauge-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.gauge-card {
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-card);
+  padding: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.gauge-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.gauge-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dam-name {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1.25;
+}
+
+.reading-date {
+  font-size: 0.75rem;
+  color: var(--color-moss-strong);
+  line-height: 1.25;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-badge);
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid transparent;
+
+  &.tone-normal {
+    color: var(--color-canopy);
+    background: var(--color-canopy-surface);
+    border-color: var(--color-canopy);
+  }
+
+  &.tone-caution {
+    color: var(--color-watch-amber-ink);
+    background: var(--color-watch-amber-surface);
+    border-color: var(--color-watch-amber);
+  }
+
+  &.tone-critical {
+    color: var(--color-alert-terracotta-ink);
+    background: var(--color-alert-terracotta-surface);
+    border-color: var(--color-alert-terracotta);
+  }
+}
+
+.gauge-readout-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.level-value {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.scale-range {
+  font-size: 0.75rem;
+  color: var(--color-moss-strong);
+}
+
+.band-track {
+  position: relative;
+  height: 12px;
+  width: 100%;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-badge);
+  overflow: visible;
+}
+
+.band-fill {
+  height: 100%;
+  border-radius: 3px 0 0 3px;
+  transition: width 150ms ease;
+
+  &.tone-normal {
+    background: var(--color-canopy);
+  }
+
+  &.tone-caution {
+    background: var(--color-watch-amber);
+  }
+
+  &.tone-critical {
+    background: var(--color-alert-terracotta);
+  }
+}
+
+.band-marker {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-50%);
+  pointer-events: none;
+
+  &.marker-min-op {
+    background: var(--color-basin-navy);
+  }
+
+  &.marker-normal-high {
+    background: var(--color-alert-terracotta-ink);
+  }
+}
+
+.level-needle {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  transform: translateX(-50%);
+  border-radius: 1px;
+  background: var(--color-ink);
+  pointer-events: none;
+}
+
+.threshold-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.threshold-item {
+  font-size: 0.75rem;
+  color: var(--color-moss-strong);
+  line-height: 1.25;
+}
