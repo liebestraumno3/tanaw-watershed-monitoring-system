@@ -11,41 +11,49 @@
         <span class="cluster-id data-mono">CLUSTER #{{ cluster.id }}</span>
         <span class="scene-tag data-mono">SCENE #{{ cluster.scene_id }}</span>
       </div>
-      <h2 id="inspector-heading" class="inspector-title">Disturbance Dossier</h2>
+      <h2 #inspectorHeading id="inspector-heading" class="inspector-title" tabindex="-1">
+        Disturbance Dossier
+      </h2>
     </div>
     <button
       type="button"
       class="icon-close-btn"
       aria-label="Close disturbance dossier"
-      (click)="closeInspector.emit()"
+      (click)="handleClose()"
     >
       Close [Esc]
     </button>
   </header>
 
   <div class="inspector-body">
-    <!-- Severity & Status Banner -->
+    <!-- Severity, Status & Full Dossier Action -->
     <div class="status-strip">
-      <span
-        class="severity-pill"
-        [class.tier-critical]="cluster.severityTier === 'critical'"
-        [class.tier-watch]="cluster.severityTier === 'watch'"
-        [class.tier-minor]="cluster.severityTier === 'minor'"
-      >
-        <ng-container *ngIf="cluster.severityTier === 'critical'">
-          HIGH ALERT (ΔNDVI &le; -0.30)
-        </ng-container>
-        <ng-container *ngIf="cluster.severityTier === 'watch'">
-          WATCH DISTURBANCE (-0.30 &lt; ΔNDVI &le; -0.20)
-        </ng-container>
-        <ng-container *ngIf="cluster.severityTier === 'minor'">
-          MINOR SPECTRAL SHIFT
-        </ng-container>
-      </span>
+      <div class="status-badges-row">
+        <span
+          class="severity-pill"
+          [class.tier-critical]="cluster.severityTier === 'critical'"
+          [class.tier-watch]="cluster.severityTier === 'watch'"
+          [class.tier-minor]="cluster.severityTier === 'minor'"
+        >
+          <ng-container *ngIf="cluster.severityTier === 'critical'">
+            High Alert (&Delta;NDVI &le; -0.30)
+          </ng-container>
+          <ng-container *ngIf="cluster.severityTier === 'watch'">
+            Watch Disturbance (-0.30 &lt; &Delta;NDVI &le; -0.20)
+          </ng-container>
+          <ng-container *ngIf="cluster.severityTier === 'minor'">
+            Minor Spectral Shift
+          </ng-container>
+        </span>
 
-      <span class="workflow-badge data-mono">
-        STATUS: {{ (dossier?.status || cluster.status) | uppercase }}
-      </span>
+        <span class="workflow-badge data-mono">
+          Status: {{ currentWorkflowStatus }}
+        </span>
+      </div>
+
+      <a class="dossier-link-btn" [routerLink]="['/alerts', cluster.id]">
+        Open Full Dossier
+      </a>
     </div>
 
     <!-- Section 1: Geospatial Position & Sector -->
@@ -84,6 +92,9 @@
         >
           {{ copiedCoords ? 'Coordinates Copied' : 'Copy WGS84 & UTM Coordinates' }}
         </button>
+        <p class="copy-feedback" *ngIf="copyStatusMessage" role="status" aria-live="polite">
+          {{ copyStatusMessage }}
+        </p>
       </div>
     </section>
 
@@ -93,50 +104,261 @@
 
       <div class="metrics-grid">
         <div class="metric-box" [class.metric-critical]="cluster.ndvi_delta <= -0.30">
-          <span class="metric-label">Net ΔNDVI</span>
+          <span class="metric-label">Net Canopy Index Drop (&Delta;NDVI)</span>
           <span class="metric-value data-mono">{{ cluster.ndvi_delta | number:'1.3-3' }}</span>
-          <span class="metric-sub">Persisted DB field</span>
+          <span class="metric-sub">10 m Sentinel-2 Multi-Temporal Composite</span>
         </div>
 
         <div class="metric-box">
-          <span class="metric-label">RF Confidence</span>
+          <span class="metric-label">Classifier Confidence</span>
           <span class="metric-value data-mono">
             {{ (cluster.confidence_score * 100) | number:'1.1-1' }}%
           </span>
           <span class="metric-sub data-mono">
             p={{ cluster.confidence_score | number:'1.3-3' }}
-            ({{ cluster.confidence_score >= 0.84 ? '&ge;0.840 Calibrated' : 'Surveillance' }})
+            ({{ cluster.confidence_score >= 0.84 ? 'Calibrated' : 'Surveillance' }})
           </span>
         </div>
 
         <div class="metric-box">
           <span class="metric-label">Canopy Loss Area</span>
           <span class="metric-value data-mono">{{ cluster.hectares_lost | number:'1.2-2' }} ha</span>
-          <span class="metric-sub">10m Sentinel-2 grid</span>
+          <span class="metric-sub">10 m Sentinel-2 Multi-Temporal Composite</span>
         </div>
 
         <div class="metric-box">
-          <span class="metric-label">Pre-NDVI / Post-NDVI</span>
-          <span class="unpersisted-badge data-mono">NOT IN DB SCHEMA</span>
-          <span class="metric-sub">Only net ΔNDVI persisted</span>
+          <span class="metric-label">Acquisition Pass</span>
+          <span class="metric-value data-mono">
+            {{ cluster.capture_date ? (cluster.capture_date | date:'yyyy-MM-dd') : 'Pending Date' }}
+          </span>
+          <span class="metric-sub">
+            {{ cluster.scene_source || 'Sentinel-2 L2A Multispectral' }}
+          </span>
         </div>
       </div>
 
       <div class="validation-rows">
         <div class="validation-item">
-          <span class="val-label">Detector Layer</span>
-          <span class="val-chip chip-confirmed data-mono">{{ detectorLabel }}</span>
+          <span class="val-label">Detection Layer</span>
+          <span class="val-chip chip-confirmed">{{ detectorLabel }}</span>
         </div>
         <div class="validation-item">
-          <span class="val-label">GFW 2024 (Hansen v1.11)</span>
-          <span class="val-chip chip-muted data-mono">
-            OFFLINE BENCHMARK ONLY (unpersisted per-event)
+          <span class="val-label">Forest Change Reference</span>
+          <span class="val-chip chip-muted">
+            Hansen Global Forest Change (2024 Basin Benchmark)
           </span>
         </div>
       </div>
     </section>
 
-    <!-- Section 3: Hydrological Co-Occurrence (Dam & Flood Cross-Reference) -->
+    <!-- Section 3: Hydrological Impact Module (Dynamic Runoff Simulator) -->
+    <section class="dossier-section" aria-labelledby="sec-hydrology">
+      <div class="section-header-row">
+        <h3 id="sec-hydrology" class="section-heading">Hydrological Runoff Impact</h3>
+      </div>
+
+      <div class="scenario-selector" role="group" aria-label="Monsoon rainfall scenario">
+        <button
+          *ngFor="let s of monsoonScenarios"
+          type="button"
+          class="scenario-btn"
+          [class.active]="selectedScenario === s.key"
+          [attr.aria-pressed]="selectedScenario === s.key"
+          [disabled]="isLoadingHydrology"
+          (click)="selectScenario(s.key)"
+        >
+          <span class="scenario-name">{{ s.shortLabel }}</span>
+          <span class="scenario-rain data-mono">{{ s.rainfallHint }}</span>
+        </button>
+      </div>
+
+      <!-- Loading Skeleton -->
+      <div class="skeleton-stack" *ngIf="isLoadingHydrology" aria-live="polite">
+        <div class="tanaw-skeleton skeleton-box"></div>
+        <div class="tanaw-skeleton skeleton-line"></div>
+        <div class="tanaw-skeleton skeleton-line short"></div>
+      </div>
+
+      <!-- Error Banner -->
+      <div class="inline-error" *ngIf="hydrologyError && !isLoadingHydrology" role="alert">
+        <p>{{ hydrologyError }}</p>
+        <button
+          type="button"
+          class="secondary-btn"
+          (click)="fetchHydrology(cluster.id, selectedScenario)"
+        >
+          Retry Runoff Simulation
+        </button>
+      </div>
+
+      <!-- Loaded Hydraulics Telemetry -->
+      <ng-container *ngIf="activeHydraulics as hydro; else noHydrologyTemplate">
+        <div class="hydro-loaded" *ngIf="!isLoadingHydrology">
+          <div class="hydro-summary-bar">
+            <span class="scenario-caption">{{ activeScenarioTitle }}</span>
+            <span class="risk-pill" [ngClass]="runoffTierClass(hydro.risk_tier)">
+              {{ formatLabel(hydro.risk_tier) }} Risk
+            </span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <span class="metric-label">Manning's Roughness n</span>
+              <span class="metric-value data-mono hydro-n-val">
+                {{ hydro.mannings_n_pre | number:'1.3-3' }} &rarr; {{ hydro.mannings_n_post | number:'1.3-3' }}
+              </span>
+              <span class="metric-sub data-mono">
+                -{{ hydro.mannings_n_reduction_pct | number:'1.1-1' }}% surface friction
+              </span>
+            </div>
+
+            <div class="metric-box">
+              <span class="metric-label">Flood Volume Increase</span>
+              <span class="metric-value data-mono">
+                +{{ hydro.flood_volume_delta_m3 | number:'1.0-0' }} m&sup3;
+              </span>
+              <span class="metric-sub">
+                {{ hydro.rainfall_mm | number:'1.0-0' }} mm / {{ hydro.duration_hours | number:'1.0-0' }}h storm
+              </span>
+            </div>
+
+            <div class="metric-box">
+              <span class="metric-label">Peak Discharge Increase</span>
+              <span class="metric-value data-mono">
+                +{{ hydro.peak_discharge_delta_m3s | number:'1.2-2' }} m&sup3;/s
+              </span>
+              <span class="metric-sub data-mono">
+                Slope {{ hydro.slope_deg | number:'1.1-1' }}&deg;
+              </span>
+            </div>
+
+            <div class="metric-box">
+              <span class="metric-label">Target Reservoir</span>
+              <span class="metric-value">{{ hydro.downstream_dam }}</span>
+              <span class="metric-sub data-mono">
+                {{ hydro.distance_to_dam_km | number:'1.1-1' }} km downstream
+              </span>
+            </div>
+          </div>
+
+          <!-- Pre-vs-Post Hydrograph Peak Comparison Bar -->
+          <div class="hydrograph-compare" aria-label="Pre versus post disturbance peak discharge">
+            <div class="compare-header">
+              <span class="val-label">Hydrograph Peak Comparison</span>
+            </div>
+            <div class="compare-row">
+              <div class="compare-meta">
+                <span>Pre-Disturbance</span>
+                <span class="data-mono">{{ hydro.peak_discharge_pre_m3s | number:'1.2-2' }} m&sup3;/s</span>
+              </div>
+              <div class="compare-track">
+                <div class="compare-fill fill-pre" [style.width.%]="peakBarPrePct"></div>
+              </div>
+            </div>
+            <div class="compare-row">
+              <div class="compare-meta">
+                <span>Post-Disturbance</span>
+                <span class="data-mono">{{ hydro.peak_discharge_post_m3s | number:'1.2-2' }} m&sup3;/s</span>
+              </div>
+              <div class="compare-track">
+                <div class="compare-fill fill-post" [style.width.%]="peakBarPostPct"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Downstream Barangays -->
+          <div class="barangays-block" *ngIf="hydro.downstream_barangays.length > 0">
+            <span class="val-label">Downstream Barangays in Drainage Path</span>
+            <div class="chip-list">
+              <span class="barangay-chip" *ngFor="let brgy of hydro.downstream_barangays">
+                {{ brgy }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </ng-container>
+      <ng-template #noHydrologyTemplate></ng-template>
+    </section>
+
+    <!-- Section 4: Steep-Slope Erosion & Landslide Risk (>30 deg) -->
+    <section
+      class="dossier-section erosion-section"
+      *ngIf="erosionAlert"
+      aria-labelledby="sec-erosion"
+    >
+      <div class="section-header-row">
+        <h3 id="sec-erosion" class="section-heading">Erosion Risk (&gt;30&deg;)</h3>
+        <span class="risk-pill" [ngClass]="erosionRiskClass(erosionAlert.risk_level)">
+          {{ formatLabel(erosionAlert.risk_level) }}
+        </span>
+      </div>
+
+      <p class="erosion-title">{{ erosionAlert.title }}</p>
+      <p class="erosion-summary" *ngIf="erosionAlert.summary">{{ erosionAlert.summary }}</p>
+
+      <div class="metrics-grid">
+        <div class="metric-box metric-critical">
+          <span class="metric-label">Terrain Slope</span>
+          <span class="metric-value data-mono">{{ erosionAlert.slope_deg | number:'1.1-1' }}&deg;</span>
+          <span class="metric-sub">Steep-slope threshold &gt;30&deg;</span>
+        </div>
+
+        <div class="metric-box">
+          <span class="metric-label">Susceptibility Index</span>
+          <span class="metric-value data-mono">
+            {{ erosionAlert.landslide_susceptibility_index | number:'1.2-2' }}
+          </span>
+          <span class="metric-sub">Normalized hazard index (0-1)</span>
+        </div>
+
+        <div class="metric-box">
+          <span class="metric-label">Estimated Soil Loss</span>
+          <span class="metric-value data-mono">
+            {{ erosionAlert.soil_loss_t_ha_yr | number:'1.1-1' }} t/ha/yr
+          </span>
+          <span class="metric-sub">RUSLE annual erosion estimate</span>
+        </div>
+
+        <div class="metric-box" *ngIf="erosionAlert.rainfall_7d_mm !== null">
+          <span class="metric-label">7-Day Antecedent Rain</span>
+          <span class="metric-value data-mono">
+            {{ erosionAlert.rainfall_7d_mm | number:'1.1-1' }} mm
+          </span>
+          <span class="metric-sub">Soil saturation window</span>
+        </div>
+      </div>
+
+      <div class="actions-list-block" *ngIf="erosionAlert.recommended_actions.length > 0">
+        <h4 class="corr-subheading">Recommended Field Actions</h4>
+        <ul class="recommended-actions-list">
+          <li *ngFor="let act of erosionAlert.recommended_actions">{{ act }}</li>
+        </ul>
+      </div>
+
+      <p class="status-error-msg" *ngIf="erosionError" role="alert">{{ erosionError }}</p>
+
+      <div class="erosion-ack-row">
+        <span class="workflow-badge data-mono">
+          Alert Status: {{ formatLabel(erosionAlert.status) }}
+        </span>
+        <button
+          type="button"
+          class="workflow-btn btn-danger erosion-ack-btn"
+          [disabled]="isAcknowledgingErosion || erosionAlert.status === 'acknowledged'"
+          (click)="acknowledgeErosionAlert()"
+        >
+          <ng-container *ngIf="isAcknowledgingErosion">Acknowledging...</ng-container>
+          <ng-container *ngIf="!isAcknowledgingErosion && erosionAlert.status === 'acknowledged'">
+            Erosion Alert Acknowledged
+          </ng-container>
+          <ng-container *ngIf="!isAcknowledgingErosion && erosionAlert.status !== 'acknowledged'">
+            Acknowledge Erosion Alert
+          </ng-container>
+        </button>
+      </div>
+    </section>
+
+    <!-- Section 5: Hydrological Co-Occurrence (Dam & Flood Cross-Reference) -->
     <section class="dossier-section" aria-labelledby="sec-cooccurrence">
       <div class="section-header-row">
         <h3 id="sec-cooccurrence" class="section-heading">
@@ -146,8 +368,8 @@
 
       <!-- Loading Skeleton -->
       <div class="skeleton-stack" *ngIf="isLoadingDossier" aria-live="polite">
-        <div class="skeleton-line"></div>
-        <div class="skeleton-line short"></div>
+        <div class="tanaw-skeleton skeleton-line"></div>
+        <div class="tanaw-skeleton skeleton-line short"></div>
       </div>
 
       <!-- Error Banner with Retry -->
@@ -164,7 +386,7 @@
           class="empty-cooccurrence"
           *ngIf="dossier.dam_correlations.length === 0 && dossier.flood_correlations.length === 0"
         >
-          No NWRB dam drawdowns or NDRRMC flood incidents co-occurred within the temporal window for this cluster.
+          No NWRB dam drawdowns or NDRRMC flood incidents co-occurred within the 14-day temporal window for this cluster.
         </div>
 
         <div class="corr-group" *ngIf="dossier.dam_correlations.length > 0">
@@ -176,7 +398,7 @@
                 <span class="data-mono">{{ dam.level_m | number:'1.2-2' }} m</span>
               </div>
               <div class="corr-sub">
-                <span class="co-tag data-mono">{{ dam.label | uppercase }}</span>
+                <span class="co-tag">{{ formatLabel(dam.label) }}</span>
                 <span>{{ dam.reading_date | date:'yyyy-MM-dd' }}</span>
                 <a
                   *ngIf="dam.source_url"
@@ -202,7 +424,7 @@
                 </span>
               </div>
               <div class="corr-sub">
-                <span class="co-tag data-mono">{{ flood.label | uppercase }}</span>
+                <span class="co-tag">{{ formatLabel(flood.label) }}</span>
                 <span>{{ flood.report_date | date:'yyyy-MM-dd' }}</span>
                 <a
                   *ngIf="flood.source_url"
@@ -219,7 +441,7 @@
       </ng-container>
     </section>
 
-    <!-- Section 4: Ranger Verification Workflow -->
+    <!-- Section 6: Ranger Verification Workflow -->
     <section class="dossier-section" aria-labelledby="sec-workflow">
       <h3 id="sec-workflow" class="section-heading">Field Verification Workflow</h3>
 
@@ -242,7 +464,7 @@
       <ng-template #terminalState>
         <p class="terminal-status-note">
           Verification state is locked at
-          <strong class="data-mono">{{ (dossier?.status || cluster.status) | uppercase }}</strong>.
+          <strong class="data-mono">{{ currentWorkflowStatus }}</strong>.
         </p>
       </ng-template>
     </section>

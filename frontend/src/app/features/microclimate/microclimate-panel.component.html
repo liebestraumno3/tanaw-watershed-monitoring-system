@@ -1,10 +1,270 @@
-<app-header subtitle="Micro-Climate & Land Surface Temperature"></app-header>
+<app-header
+  subtitle="Micro-Climate & Steep-Slope Hazard Console"
+  [showRefresh]="true"
+  [isRefreshing]="isLoading || isAnalyzing"
+  (refreshClicked)="loadData()"
+></app-header>
 
-<main id="main-content" class="microclimate-shell">
-  <section class="panel-card" aria-labelledby="microclimate-heading">
-    <h1 id="microclimate-heading">Micro-Climate &amp; LST Telemetry</h1>
-    <p class="panel-desc">
-      Landsat thermal anomaly reports and steep-slope erosion advisories for the Angat Watershed Reserve.
-    </p>
+<main id="main-content" tabindex="-1" class="microclimate-shell">
+  <section class="page-intro" aria-labelledby="microclimate-heading">
+    <div class="intro-copy">
+      <h1 id="microclimate-heading">Micro-Climate &amp; Steep-Slope Hazard Console</h1>
+      <p class="panel-desc">
+        Landsat thermal anomaly reports (&Delta;LST) and steep-slope erosion advisories (&gt;30&deg;) across the Angat Watershed Reserve.
+      </p>
+    </div>
+
+    <div class="sector-control">
+      <label for="microclimate-sector-select">Watershed Sector</label>
+      <select
+        id="microclimate-sector-select"
+        [ngModel]="selectedMunicipality"
+        (ngModelChange)="onMunicipalityChange($event)"
+        [disabled]="isMunicipalityScoped || isLoading"
+      >
+        <option *ngFor="let opt of municipalityOptions" [value]="opt.value">
+          {{ opt.label }}
+        </option>
+      </select>
+      <span class="scope-note data-mono" *ngIf="isMunicipalityScoped">
+        Sector Locked: {{ formatMunicipality(selectedMunicipality) }}
+      </span>
+    </div>
   </section>
+
+  <!-- Primary Load Error Banner -->
+  <div class="inline-error" *ngIf="errorMessage && !isLoading" role="alert">
+    <p>{{ errorMessage }}</p>
+    <button type="button" class="retry-btn" (click)="loadData()">Retry</button>
+  </div>
+
+  <!-- Top KPI Strip -->
+  <section class="kpi-strip" aria-label="Environmental hazard summary">
+    <ng-container *ngIf="isLoading; else kpiLoaded">
+      <div class="kpi-card" *ngFor="let item of [1, 2, 3, 4]">
+        <div class="tanaw-skeleton kpi-skel-label"></div>
+        <div class="tanaw-skeleton kpi-skel-val"></div>
+        <div class="tanaw-skeleton kpi-skel-sub"></div>
+      </div>
+    </ng-container>
+
+    <ng-template #kpiLoaded>
+      <article class="kpi-card">
+        <span class="kpi-label">Active Steep-Slope Erosion Alerts (&gt;30&deg;)</span>
+        <span class="kpi-value data-mono">{{ summary?.active_erosion_count ?? 0 }}</span>
+        <span class="kpi-sub data-mono">
+          {{ summary?.critical_erosion_count ?? 0 }} critical,
+          {{ summary?.high_erosion_count ?? 0 }} high,
+          {{ summary?.watch_erosion_count ?? 0 }} watch
+        </span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Sustained Thermal Clusters</span>
+        <span class="kpi-value data-mono">{{ summary?.microclimate_report_count ?? 0 }}</span>
+        <span class="kpi-sub data-mono">
+          {{ summary?.severe_microclimate_count ?? 0 }} severe,
+          {{ summary?.moderate_microclimate_count ?? 0 }} moderate,
+          {{ summary?.mild_microclimate_count ?? 0 }} mild
+        </span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Peak +&Delta;LST (&deg;C)</span>
+        <span class="kpi-value data-mono">
+          <ng-container *ngIf="summary && summary.peak_lst_increase_c !== null; else noPeakLst">
+            +{{ summary.peak_lst_increase_c | number:'1.2-2' }} &deg;C
+          </ng-container>
+          <ng-template #noPeakLst>0.00 &deg;C</ng-template>
+        </span>
+        <span class="kpi-sub">Landsat surface temperature elevation</span>
+      </article>
+
+      <article class="kpi-card">
+        <span class="kpi-label">Total Sustained Degraded Area (ha)</span>
+        <span class="kpi-value data-mono">
+          {{ (summary?.total_degraded_hectares ?? 0) | number:'1.2-2' }} ha
+        </span>
+        <span class="kpi-sub">Multi-day persistent canopy loss</span>
+      </article>
+    </ng-template>
+  </section>
+
+  <!-- Interactive Controls Toolbar -->
+  <section class="controls-toolbar" aria-label="Thermal report filters and analysis controls">
+    <div class="tier-filter-group" role="group" aria-label="Filter by degradation tier">
+      <button
+        *ngFor="let tier of tierFilters"
+        type="button"
+        class="tier-filter-btn"
+        [class.active]="selectedTier === tier.key"
+        [attr.aria-pressed]="selectedTier === tier.key"
+        [disabled]="isLoading"
+        (click)="selectTier(tier.key)"
+      >
+        {{ tier.label }} ({{ tierCount(tier.key) }})
+      </button>
+    </div>
+
+    <div class="analysis-actions">
+      <button
+        type="button"
+        class="primary-action-btn"
+        [disabled]="isAnalyzing || isLoading"
+        (click)="runThermalClusterAnalysis()"
+      >
+        {{ isAnalyzing ? 'Running Thermal Cluster Analysis...' : 'Run Thermal Cluster Analysis' }}
+      </button>
+    </div>
+  </section>
+
+  <!-- Analysis Error Banner -->
+  <div class="inline-error" *ngIf="analysisError" role="alert">
+    <p>{{ analysisError }}</p>
+    <button type="button" class="retry-btn" (click)="runThermalClusterAnalysis()">
+      Retry Analysis
+    </button>
+  </div>
+
+  <!-- Non-Destructive Preview Banner -->
+  <div class="preview-banner" *ngIf="isPreviewMode && !isLoading" role="status">
+    <p>
+      <strong>Simulation Preview:</strong> Showing live non-persisted thermal cluster analysis results ({{ reports.length }} clusters evaluated). Saved archive records remain unchanged.
+    </p>
+    <button type="button" class="secondary-action-btn" (click)="loadData()">
+      Return to Saved Reports
+    </button>
+  </div>
+
+  <!-- Loading Skeleton Grid -->
+  <section class="reports-grid" *ngIf="isLoading || isAnalyzing" aria-live="polite" aria-label="Loading thermal degradation reports">
+    <div class="report-card skeleton-card" *ngFor="let sk of [1, 2, 3]">
+      <div class="tanaw-skeleton skel-header"></div>
+      <div class="tanaw-skeleton skel-title"></div>
+      <div class="tanaw-skeleton skel-body"></div>
+      <div class="tanaw-skeleton skel-metrics"></div>
+    </div>
+  </section>
+
+  <!-- Empty State -->
+  <section
+    class="empty-state-card"
+    *ngIf="!isLoading && !isAnalyzing && !errorMessage && filteredReports.length === 0"
+  >
+    <h2>No Thermal Degradation Reports Found</h2>
+    <p *ngIf="selectedTier !== 'all'">
+      No {{ formatTierLabel(selectedTier) }} tier thermal clusters match the current filter in {{ formatMunicipality(selectedMunicipality || 'all') }}.
+    </p>
+    <p *ngIf="selectedTier === 'all'">
+      No sustained canopy-loss thermal clusters have been recorded for {{ formatMunicipality(selectedMunicipality || 'all') }} yet.
+    </p>
+    <div class="empty-cta-row">
+      <button
+        *ngIf="selectedTier !== 'all'"
+        type="button"
+        class="secondary-action-btn"
+        (click)="resetFilter()"
+      >
+        Reset Filter
+      </button>
+      <button
+        type="button"
+        class="primary-action-btn"
+        [disabled]="isAnalyzing"
+        (click)="runThermalClusterAnalysis()"
+      >
+        Run Thermal Cluster Analysis
+      </button>
+    </div>
+  </section>
+
+  <!-- Micro-Climate Degradation Report Grid -->
+  <section
+    class="reports-grid"
+    *ngIf="!isLoading && !isAnalyzing && filteredReports.length > 0"
+    aria-label="Micro-climate degradation reports"
+  >
+    <article class="report-card" *ngFor="let item of filteredReports">
+      <header class="report-card-header">
+        <span class="municipality-tag">
+          {{ formatMunicipality(item.properties.municipality) }}
+        </span>
+        <span
+          class="tier-badge"
+          [ngClass]="tierBadgeClass(item.properties.degradation_tier)"
+        >
+          {{ formatTierLabel(item.properties.degradation_tier) }}
+        </span>
+      </header>
+
+      <h2 class="report-title">{{ item.properties.title }}</h2>
+      <p class="report-summary">{{ item.properties.summary }}</p>
+
+      <div class="lst-highlight-box">
+        <div class="lst-pair">
+          <span class="lst-label">Landsat Baseline &rarr; Observed LST</span>
+          <span class="lst-temps data-mono">
+            {{ item.properties.baseline_lst_c | number:'1.2-2' }} &deg;C &rarr;
+            {{ item.properties.observed_lst_c | number:'1.2-2' }} &deg;C
+          </span>
+        </div>
+        <span
+          class="lst-delta-pill data-mono"
+          [ngClass]="tierBadgeClass(item.properties.degradation_tier)"
+        >
+          +{{ item.properties.lst_increase_c | number:'1.2-2' }} &deg;C
+        </span>
+      </div>
+
+      <dl class="report-metrics-grid">
+        <div class="metric-item">
+          <dt>Persistence</dt>
+          <dd class="data-mono">{{ item.properties.persistence_days }} days</dd>
+        </div>
+        <div class="metric-item">
+          <dt>Cluster Area</dt>
+          <dd class="data-mono">{{ item.properties.total_hectares_lost | number:'1.2-2' }} ha</dd>
+        </div>
+        <div class="metric-item">
+          <dt>Mean &Delta;NDVI</dt>
+          <dd class="data-mono">{{ item.properties.mean_ndvi_delta | number:'1.3-3' }}</dd>
+        </div>
+        <div class="metric-item">
+          <dt>Thermal Source</dt>
+          <dd>{{ item.properties.thermal_source }}</dd>
+        </div>
+      </dl>
+
+      <div
+        class="cooccurrence-row"
+        [class.has-fire]="item.properties.fire_thermal_co_occurrence"
+      >
+        <span *ngIf="item.properties.fire_thermal_co_occurrence">
+          Fire thermal co-occurrence observed in window (non-causal)
+        </span>
+        <span *ngIf="!item.properties.fire_thermal_co_occurrence">
+          No active fire thermal co-occurrence in window
+        </span>
+      </div>
+
+      <footer class="report-footer" *ngIf="item.properties.event_ids.length > 0">
+        <span class="footer-label">Affected Events</span>
+        <div class="event-chips">
+          <a
+            *ngFor="let eventId of item.properties.event_ids"
+            class="event-chip data-mono"
+            [routerLink]="['/alerts', eventId]"
+          >
+            #{{ eventId }}
+          </a>
+        </div>
+      </footer>
+    </article>
+  </section>
+
+  <!-- Methodological Note / Non-Causal Disclaimer -->
+  <footer class="telemetry-footnote" *ngIf="!isLoading && (modelNote || disclaimer)">
+    <p *ngIf="modelNote">{{ modelNote }}</p>
+    <p *ngIf="disclaimer">{{ disclaimer }}</p>
+  </footer>
 </main>
