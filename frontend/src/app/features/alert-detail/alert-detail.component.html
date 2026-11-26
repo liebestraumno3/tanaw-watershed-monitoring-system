@@ -1,87 +1,235 @@
 <div class="detail-page">
-  <header class="app-header">
-    <div class="brand">
-      <div class="logo-placeholder">LOGO</div>
-      <span class="brand-mark"></span>
-      TANAW
-    </div>
-    <div class="header-meta">
-      <a routerLink="/alerts">← Back to Alerts</a>
-    </div>
-  </header>
+  <app-header
+    subtitle="Disturbance Event Dossier"
+    proclamationRef="Proc. No. 391 / 712"
+  ></app-header>
 
-  <main>
-    <p *ngIf="isLoading" class="status-text">Loading…</p>
-    <p *ngIf="errorMessage" class="error">{{ errorMessage }}</p>
+  <main id="main-content" tabindex="-1" class="detail-main">
+    <div class="top-nav-row">
+      <a class="back-link" routerLink="/alerts">Back to Alerts</a>
+      <a
+        *ngIf="event"
+        class="map-link"
+        routerLink="/dashboard"
+        [queryParams]="{ eventId: event.id }"
+      >
+        View on Map
+      </a>
+    </div>
 
-    <div *ngIf="event" class="content">
-      <div class="title-row">
-        <h1>Event #{{ event.id }}</h1>
-        <span class="badge">{{ event.status }}</span>
+    <!-- Loading skeleton state -->
+    <div *ngIf="isLoading" class="skeleton-dossier" aria-live="polite" aria-busy="true">
+      <span class="sr-only">Loading disturbance event dossier...</span>
+      <div class="tanaw-skeleton sk-title" aria-hidden="true"></div>
+      <div class="skeleton-stats" aria-hidden="true">
+        <div class="tanaw-skeleton sk-stat"></div>
+        <div class="tanaw-skeleton sk-stat"></div>
+        <div class="tanaw-skeleton sk-stat"></div>
+        <div class="tanaw-skeleton sk-stat"></div>
       </div>
+      <div class="tanaw-skeleton sk-panel" aria-hidden="true"></div>
+      <div class="tanaw-skeleton sk-panel" aria-hidden="true"></div>
+    </div>
+
+    <!-- Load error state -->
+    <div *ngIf="errorMessage && !isLoading" class="error-banner" role="alert">
+      <p class="error-text">{{ errorMessage }}</p>
+      <div class="error-actions">
+        <button *ngIf="eventId > 0" type="button" class="retry-btn" (click)="load(eventId)">
+          Retry
+        </button>
+        <a class="back-link-inline" routerLink="/alerts">Return to Alerts</a>
+      </div>
+    </div>
+
+    <article *ngIf="event && !isLoading" class="content">
+      <header class="title-row">
+        <div class="title-meta">
+          <span class="scene-tag data-mono">Scene #{{ event.scene_id }}</span>
+          <h1>Event #{{ event.id }}</h1>
+        </div>
+        <div class="status-group">
+          <span class="badge" [ngClass]="statusBadgeClass(event.status)">
+            {{ formatStatus(event.status) }}
+          </span>
+          <span class="reviewed-tag" [class.is-reviewed]="event.reviewed">
+            {{ event.reviewed ? 'Reviewed' : 'Unreviewed' }}
+          </span>
+        </div>
+      </header>
 
       <div class="stats-grid">
         <div class="stat">
           <p class="label">Hectares Lost</p>
-          <p class="value data-mono">{{ event.hectares_lost }} ha</p>
+          <p class="value data-mono">{{ event.hectares_lost | number: '1.2-2' }} ha</p>
         </div>
-        <div class="stat">
+        <div class="stat" [class.stat-critical]="event.ndvi_delta <= -0.30">
           <p class="label">NDVI Change</p>
-          <p class="value data-mono">{{ event.ndvi_delta }}</p>
+          <p class="value data-mono">{{ event.ndvi_delta | number: '1.3-3' }}</p>
         </div>
         <div class="stat">
           <p class="label">Detector</p>
-          <p class="value">{{ event.detector_layer }}</p>
+          <p class="value detector-value">{{ formatDetector(event.detector_layer) }}</p>
         </div>
         <div class="stat">
           <p class="label">Confidence</p>
-          <p class="value data-mono">{{ (event.confidence_score * 100).toFixed(0) }}%</p>
+          <p class="value data-mono">{{ (event.confidence_score * 100) | number: '1.0-0' }}%</p>
         </div>
       </div>
 
-      <section class="correlation-panel" *ngIf="event.alerts.length > 0">
-        <h2>Co-occurring Signals</h2>
+      <!-- Geospatial summary -->
+      <section class="panel" aria-labelledby="geo-summary-heading">
+        <div class="panel-header">
+          <h2 id="geo-summary-heading">Geospatial Summary</h2>
+          <a
+            class="map-link-secondary"
+            routerLink="/dashboard"
+            [queryParams]="{ eventId: event.id }"
+          >
+            View on Map
+          </a>
+        </div>
+
+        <dl class="geo-grid">
+          <div class="geo-cell">
+            <dt>Watershed Sector</dt>
+            <dd>{{ primaryMunicipality }}</dd>
+          </div>
+          <div class="geo-cell">
+            <dt>WGS84 (EPSG:4326)</dt>
+            <dd class="data-mono">{{ formattedWgs84 }}</dd>
+          </div>
+          <div class="geo-cell">
+            <dt>UTM Zone 51N (EPSG:32651)</dt>
+            <dd class="data-mono">{{ formattedUtm }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <!-- Hydrological co-occurrence -->
+      <section class="correlation-panel" aria-labelledby="cooccurrence-heading">
+        <h2 id="cooccurrence-heading">Hydrological Co-Occurrence</h2>
         <p class="disclaimer">
-          These signals occurred within the same time window. This indicates
+          These signals occurred within the same 14-day monitoring window. This indicates
           <strong>co-occurrence, not confirmed causation.</strong>
         </p>
 
-        <div class="signal-row" *ngFor="let alert of event.alerts">
-          <p><strong>Municipality:</strong> {{ alert.municipality }}</p>
-          <p><strong>Severity:</strong> <span class="badge">{{ alert.severity }}</span></p>
-          <p *ngIf="alert.correlated_dam_ids.length > 0">
-            <strong>Dam level drops observed:</strong> <span class="data-mono">{{ alert.correlated_dam_ids.length }}</span> reading(s)
-          </p>
-          <p *ngIf="alert.correlated_flood_ids.length > 0">
-            <strong>Flood reports in window:</strong> <span class="data-mono">{{ alert.correlated_flood_ids.length }}</span> report(s)
-          </p>
-          <p *ngIf="!hasCorrelations()" class="none">No dam or flood co-occurrence detected in this window.</p>
+        <div class="alert-summary-list" *ngIf="event.alerts.length > 0">
+          <div class="signal-row" *ngFor="let alert of event.alerts">
+            <div class="signal-field">
+              <span class="field-label">Municipality</span>
+              <span class="field-value">{{ formatMunicipality(alert.municipality) }}</span>
+            </div>
+            <div class="signal-field">
+              <span class="field-label">Severity</span>
+              <span class="badge" [ngClass]="statusBadgeClass(alert.severity)">
+                {{ formatStatus(alert.severity) }}
+              </span>
+            </div>
+            <div class="signal-field">
+              <span class="field-label">Generated</span>
+              <span class="field-value data-mono">{{ alert.generated_at | date: 'yyyy-MM-dd' }}</span>
+            </div>
+          </div>
+        </div>
+
+        <p *ngIf="!hasCorrelations()" class="empty-correlation">
+          No NWRB dam level drawdowns or NDRRMC flood reports co-occurred within this window.
+        </p>
+
+        <div class="corr-group" *ngIf="event.dam_correlations.length > 0">
+          <h3 class="corr-subheading">
+            Dam Level Readings ({{ event.dam_correlations.length }})
+          </h3>
+          <ul class="corr-list">
+            <li *ngFor="let dam of event.dam_correlations" class="corr-item">
+              <div class="corr-main">
+                <strong>{{ dam.dam_name }} Dam</strong>
+                <span class="corr-metric data-mono">{{ dam.level_m | number: '1.2-2' }} m</span>
+              </div>
+              <div class="corr-meta">
+                <span class="co-tag data-mono">CO-OCCURRENCE</span>
+                <span class="data-mono">{{ dam.reading_date | date: 'yyyy-MM-dd' }}</span>
+                <a
+                  *ngIf="dam.source_url"
+                  class="source-link"
+                  [href]="dam.source_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Source
+                </a>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="corr-group" *ngIf="event.flood_correlations.length > 0">
+          <h3 class="corr-subheading">
+            Flood Reports ({{ event.flood_correlations.length }})
+          </h3>
+          <ul class="corr-list">
+            <li *ngFor="let flood of event.flood_correlations" class="corr-item">
+              <div class="corr-main">
+                <strong>
+                  Brgy. {{ flood.barangay }} ({{ formatMunicipality(flood.municipality) }})
+                </strong>
+                <span class="corr-metric data-mono" *ngIf="flood.flood_depth_ft !== null">
+                  {{ flood.flood_depth_ft | number: '1.1-1' }} ft depth
+                </span>
+              </div>
+              <div class="corr-meta">
+                <span class="co-tag data-mono">CO-OCCURRENCE</span>
+                <span class="data-mono">{{ flood.report_date | date: 'yyyy-MM-dd' }}</span>
+                <a
+                  *ngIf="flood.source_url"
+                  class="source-link"
+                  [href]="flood.source_url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Source
+                </a>
+              </div>
+            </li>
+          </ul>
         </div>
       </section>
 
-      <section class="actions">
-        <h2>Review</h2>
-        <button
-          (click)="updateStatus('under_review')"
-          [disabled]="isUpdating || event.status !== 'new'"
-        >
-          Mark Under Review
-        </button>
-        <button
-          (click)="updateStatus('confirmed')"
-          [disabled]="isUpdating || event.status !== 'under_review'"
-          class="confirm"
-        >
-          Confirm
-        </button>
-        <button
-          (click)="updateStatus('dismissed')"
-          [disabled]="isUpdating || event.status === 'confirmed' || event.status === 'dismissed'"
-          class="dismiss"
-        >
-          Dismiss
-        </button>
+      <!-- Verification workflow -->
+      <section class="panel actions-panel" aria-labelledby="workflow-heading">
+        <h2 id="workflow-heading">Field Verification Workflow</h2>
+
+        <div *ngIf="statusError" class="error-banner status-error-banner" role="alert">
+          <p class="error-text">{{ statusError }}</p>
+          <button type="button" class="dismiss-error-btn" (click)="dismissStatusError()">
+            Dismiss
+          </button>
+        </div>
+
+        <div class="action-buttons" *ngIf="availableTransitions.length > 0; else lockedState">
+          <button
+            *ngFor="let action of availableTransitions"
+            type="button"
+            class="workflow-btn"
+            [class.btn-primary]="action.tone === 'primary'"
+            [class.btn-danger]="action.tone === 'danger'"
+            [disabled]="isUpdating"
+            (click)="updateStatus(action.status)"
+          >
+            {{ isUpdating ? 'Updating...' : action.label }}
+          </button>
+        </div>
+
+        <ng-template #lockedState>
+          <p class="locked-note">
+            Verification state is locked at
+            <span class="badge" [ngClass]="statusBadgeClass(event.status)">
+              {{ formatStatus(event.status) }}
+            </span>
+          </p>
+        </ng-template>
       </section>
-    </div>
+    </article>
   </main>
 </div>

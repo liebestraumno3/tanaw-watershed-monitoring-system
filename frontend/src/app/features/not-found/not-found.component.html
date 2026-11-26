@@ -1,11 +1,17 @@
-<app-header *ngIf="isAuthenticated" subtitle="Route Not Found"></app-header>
+<a *ngIf="!isAuthenticated" class="skip-link" href="#main-content">Skip to main content</a>
 
-<main id="main-content" class="not-found-page">
+<app-header
+  *ngIf="isAuthenticated"
+  subtitle="Route Not Found"
+  proclamationRef="Proc. No. 391 / 712"
+></app-header>
+
+<main id="main-content" tabindex="-1" class="not-found-page">
   <section class="not-found-card" aria-labelledby="not-found-heading">
     <p class="code-tag data-mono">HTTP 404</p>
     <h1 id="not-found-heading">Page Not Found</h1>
     <p class="message">
-      The requested watershed console route does not exist or has moved.
+      The requested Angat Watershed console route does not exist or has moved. Use one of the navigation links below to continue.
     </p>
     <div class="actions">
       <a class="action-link primary" routerLink="/dashboard">Return to Map Console</a>
