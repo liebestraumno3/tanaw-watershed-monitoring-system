@@ -147,25 +147,25 @@ def correlate_event(db: Session, event: DegradationEvent, municipality) -> Alert
     db.commit()
     db.refresh(alert)
 
-    if event.slope_deg is not None and float(event.slope_deg) > 30.0:
-        try:
-            from app.services.microclimate import evaluate_erosion_landslide_risk
+    try:
+        from app.services.microclimate import evaluate_erosion_landslide_risk
 
-            with db.begin_nested():
-                evaluate_erosion_landslide_risk(
-                    db,
-                    event,
-                    resolved_municipality,
-                    primary_alert=alert,
-                    commit=False,
-                )
+        with db.begin_nested():
+            erosion_alert = evaluate_erosion_landslide_risk(
+                db,
+                event,
+                resolved_municipality,
+                primary_alert=alert,
+                commit=False,
+            )
+        if erosion_alert is not None:
             db.commit()
             db.refresh(alert)
-        except (ImportError, Exception) as exc:
-            logger.warning(
-                "Erosion/landslide risk evaluation failed for event %s: %s",
-                event.id,
-                exc,
-            )
+    except (ImportError, Exception) as exc:
+        logger.warning(
+            "Erosion/landslide risk evaluation failed for event %s: %s",
+            event.id,
+            exc,
+        )
 
     return alert

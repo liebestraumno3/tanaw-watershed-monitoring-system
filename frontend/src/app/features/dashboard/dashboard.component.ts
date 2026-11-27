@@ -120,7 +120,9 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly mobileSheetExpanded = signal<boolean>(false);
   readonly mobileFiltersOpen = signal<boolean>(false);
   readonly reservoirExpanded = signal<boolean>(true);
-  readonly legendExpanded = signal<boolean>(true);
+  readonly legendExpanded = signal<boolean>(
+    typeof window !== 'undefined' ? window.innerWidth > 900 : true
+  );
   readonly selectedCluster = signal<DetectionCluster | null>(null);
 
   // Predictive overlay signals
@@ -252,6 +254,8 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   private corridorsSub: Subscription | null = null;
   private pendingDeepLinkEventId: number | null = null;
   private previousModalFocusEl: HTMLElement | null = null;
+  private wasMobileViewport =
+    typeof window !== 'undefined' ? window.innerWidth <= 900 : false;
 
   constructor(
     private readonly dashboardService: DashboardService,
@@ -294,6 +298,11 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   onWindowResize(): void {
     if (typeof window !== 'undefined') {
       this.isCompactViewport.set(window.innerWidth < 1280);
+      const isMobile = window.innerWidth <= 900;
+      if (isMobile && !this.wasMobileViewport) {
+        this.legendExpanded.set(false);
+      }
+      this.wasMobileViewport = isMobile;
     }
     this.map?.invalidateSize();
   }
@@ -308,6 +317,11 @@ export class DashboardComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     if (typeof window !== 'undefined') {
       this.isCompactViewport.set(window.innerWidth < 1280);
+      const isMobile = window.innerWidth <= 900;
+      this.wasMobileViewport = isMobile;
+      if (isMobile) {
+        this.legendExpanded.set(false);
+      }
     }
 
     const rawScope = localStorage.getItem('municipality')?.trim() || '';

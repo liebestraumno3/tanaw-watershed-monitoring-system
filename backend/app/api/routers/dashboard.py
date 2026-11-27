@@ -1,16 +1,25 @@
+import logging
+from datetime import datetime, timezone
+from typing import List, Optional
+
 from fastapi import APIRouter, Depends, Query
+from geoalchemy2.shape import to_shape
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from datetime import datetime
-from typing import Optional, List
 
-from app.db.session import get_db
 from app.core.deps import get_current_user
-from app.models.models import Alert, DegradationEvent, DamLevel, User
-from app.core.enums import AlertStatus, Municipality, AlertSeverity, DetectorLayer
+from app.core.enums import AlertSeverity, AlertStatus, DetectorLayer, Municipality
+from app.db.session import get_db
+from app.models.models import Alert, DamLevel, DegradationEvent, User
 from app.schemas.dashboard import (
-    DashboardSummaryOut, DashboardDamLevel, SeverityBreakdown, DashboardMapPin,
+    DashboardDamLevel,
+    DashboardMapPin,
+    DashboardSummaryOut,
+    SeverityBreakdown,
 )
+from app.services.spatial_utils import ANGAT_REF_LAT, ANGAT_REF_LON
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -62,7 +71,7 @@ def get_dashboard_summary(
         elevated=sum(1 for a in active_alerts if a.severity == AlertSeverity.ELEVATED),
     )
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
     hectares_query = (
@@ -143,7 +152,7 @@ def get_dashboard_map(
 
     rows = query.all()
     pins: List[DashboardMapPin] = []
-    for idx, (event, alert) in enumerate(rows):
+    for event, alert in rows:
         severity_str = "normal"
         mun_str = None
         if alert is not None:
@@ -157,11 +166,27 @@ def get_dashboard_map(
                     if hasattr(alert.municipality, "value")
                     else str(alert.municipality)
                 )
-        lat = 14.87 + (idx * 0.003) % 0.15
-        lon = 121.07 + (idx * 0.005) % 0.20
+        shp = None
+        if event.geometry is not None:
+            try:
+                shp = to_shape(event.geometry)
+            except Exception as exc:
+                logger.warning("Failed to parse geometry for event %s: %s", event.id, exc)
+                shp = None
+        if shp is not None and not shp.is_empty:
+            centroid = shp.centroid
+            lat = float(centroid.y)
+            lon = float(centroid.x)
+        else:
+            logger.warning(
+                "Missing or empty geometry for event %s; falling back to Angat reference coordinates",
+                event.id,
+            )
+            lat = ANGAT_REF_LAT
+            lon = ANGAT_REF_LON
         pins.append(DashboardMapPin(
-            id=idx + 1,
-            event_id=event.id,
+            id=int(event.id),
+            event_id=int(event.id),
             latitude=float(lat),
             longitude=float(lon),
             severity=severity_str,

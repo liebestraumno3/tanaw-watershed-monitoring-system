@@ -58,7 +58,7 @@ from app.models.models import (
     User,
     WatershedBoundary,
 )
-from app.services.correlation import correlate_event
+from app.services.correlation import compute_compound_hazard_score, correlate_event
 from app.services.ml_persistence import (
     bootstrap_reference_boundaries,
     upsert_municipality_boundaries,
@@ -340,6 +340,10 @@ def seed_demo_events_and_alerts(db) -> int:
             "layer": DetectorLayer.BOTH,
             "confidence": 0.945,
             "mun": Municipality.NORZAGARAY,
+            "slope_deg": 14.5,
+            "elevation_m": 185.0,
+            "rainfall_7d_mm": 82.0,
+            "rainfall_30d_mm": 245.0,
         },
         {
             "box": (121.080, 14.960, 121.086, 14.965),
@@ -348,6 +352,10 @@ def seed_demo_events_and_alerts(db) -> int:
             "layer": DetectorLayer.BOTH,
             "confidence": 0.990,
             "mun": Municipality.NORZAGARAY,
+            "slope_deg": 22.5,
+            "elevation_m": 290.0,
+            "rainfall_7d_mm": 96.0,
+            "rainfall_30d_mm": 280.0,
         },
         {
             "box": (121.140, 15.020, 121.144, 15.025),
@@ -356,6 +364,10 @@ def seed_demo_events_and_alerts(db) -> int:
             "layer": DetectorLayer.BOTH,
             "confidence": 0.885,
             "mun": Municipality.DRT,
+            "slope_deg": 31.8,
+            "elevation_m": 410.0,
+            "rainfall_7d_mm": 78.0,
+            "rainfall_30d_mm": 260.0,
         },
         {
             "box": (121.180, 15.040, 121.185, 15.044),
@@ -364,6 +376,10 @@ def seed_demo_events_and_alerts(db) -> int:
             "layer": DetectorLayer.BOTH,
             "confidence": 0.975,
             "mun": Municipality.DRT,
+            "slope_deg": 36.4,
+            "elevation_m": 485.0,
+            "rainfall_7d_mm": 128.0,
+            "rainfall_30d_mm": 340.0,
         },
         {
             "box": (121.010, 14.860, 121.014, 14.864),
@@ -372,12 +388,21 @@ def seed_demo_events_and_alerts(db) -> int:
             "layer": DetectorLayer.RULE_BASED,
             "confidence": 0.720,
             "mun": Municipality.SAN_JOSE_DEL_MONTE,
+            "slope_deg": 9.2,
+            "elevation_m": 125.0,
+            "rainfall_7d_mm": 68.0,
+            "rainfall_30d_mm": 210.0,
         },
     ]
 
     for item in demo_events:
         minx, miny, maxx, maxy = item["box"]
         poly = box(minx, miny, maxx, maxy)
+        compound_hazard = compute_compound_hazard_score(
+            hectares_lost=item["hectares"],
+            slope_deg=item["slope_deg"],
+            rainfall_7d_mm=item["rainfall_7d_mm"],
+        )
         event = DegradationEvent(
             scene_id=scene.id,
             geometry=from_shape(poly, srid=4326),
@@ -387,6 +412,11 @@ def seed_demo_events_and_alerts(db) -> int:
             confidence_score=item["confidence"],
             status=EventStatus.NEW,
             reviewed=False,
+            slope_deg=item["slope_deg"],
+            elevation_m=item["elevation_m"],
+            rainfall_7d_mm=item["rainfall_7d_mm"],
+            rainfall_30d_mm=item["rainfall_30d_mm"],
+            compound_hazard_score=compound_hazard,
         )
         db.add(event)
         db.flush()

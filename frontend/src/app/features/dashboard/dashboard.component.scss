@@ -596,13 +596,23 @@
   font-weight: 600;
   cursor: pointer;
 
-  &:hover:not(:disabled) {
+  &:hover:not(:disabled):not(.active) {
     background: var(--color-canopy-surface);
   }
 
   &.active {
     background: var(--color-basin-navy);
     color: #FFFFFF;
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background: var(--color-canopy);
+    }
+
+    &:focus-visible {
+      outline: 2px solid #FFFFFF;
+      outline-offset: -3px;
+    }
   }
 
   &:disabled {
@@ -884,11 +894,12 @@
     padding-top: var(--space-2);
     border-top: 1px solid var(--color-border);
     max-height: 48dvh;
-    overflow-y: auto;
+    overflow: hidden auto;
 
     &.mobile-open {
       display: flex;
-      flex-direction: column;
+      flex-flow: column nowrap;
+      justify-content: flex-start;
       align-items: stretch;
     }
   }
@@ -899,11 +910,32 @@
   }
 
   .filter-group,
+  .date-pair,
   .select-field,
-  .ops-select {
+  .threshold-controls,
+  .filter-actions-group {
     width: 100%;
-    flex-direction: column;
+    min-width: 0;
+    flex: none;
+    flex-flow: column nowrap;
     align-items: stretch;
+  }
+
+  .ops-select,
+  .threshold-slider,
+  .date-inputs {
+    width: 100%;
+  }
+
+  .preset-btn-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .date-input {
+    flex: 1;
+    min-width: 0;
   }
 
   .ops-sidebar {
@@ -964,5 +996,8 @@
 
   .map-legend {
     bottom: 72px;
+    max-width: calc(100% - 24px);
+    max-height: 40dvh;
+    overflow-y: auto;
   }
 }

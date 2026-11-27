@@ -263,8 +263,7 @@
   </section>
 
   <!-- Methodological Note / Non-Causal Disclaimer -->
-  <footer class="telemetry-footnote" *ngIf="!isLoading && (modelNote || disclaimer)">
-    <p *ngIf="modelNote">{{ modelNote }}</p>
-    <p *ngIf="disclaimer">{{ disclaimer }}</p>
+  <footer class="telemetry-footnote" *ngIf="!isLoading && footnoteLines.length > 0">
+    <p *ngFor="let line of footnoteLines">{{ line }}</p>
   </footer>
 </main>

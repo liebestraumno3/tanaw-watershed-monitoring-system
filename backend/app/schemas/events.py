@@ -1,6 +1,8 @@
-from pydantic import BaseModel
-from typing import Any, List, Optional, Literal
 from datetime import datetime
+import json
+from typing import Any, List, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class EventListItem(BaseModel):
@@ -17,12 +19,7 @@ class EventListItem(BaseModel):
     thermal_hotspot_detected: Optional[bool] = None
     evidence_image_path: Optional[str] = None
 
-    class Config:
-        from_attributes = True
-
-
-import json
-from pydantic import field_validator
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CorrelatedAlert(BaseModel):
@@ -49,8 +46,7 @@ class CorrelatedAlert(BaseModel):
     def parse_enum_str(cls, v):
         return v.value if hasattr(v, "value") else str(v)
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DamCorrelationItem(BaseModel):
@@ -95,8 +91,7 @@ class EventDetail(BaseModel):
     dam_correlations: List[DamCorrelationItem]
     flood_correlations: List[FloodCorrelationItem]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class EventStatusUpdate(BaseModel):

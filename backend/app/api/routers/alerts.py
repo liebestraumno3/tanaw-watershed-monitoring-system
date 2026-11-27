@@ -1,8 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from datetime import datetime
+from datetime import datetime, timezone
 
+from app.core.authorization import require_alert_access, require_reviewer
 from app.db.session import get_db
 from app.core.deps import get_current_user
 from app.models.models import Alert, DegradationEvent, DamLevel, User
@@ -32,7 +33,7 @@ def get_alerts_summary(
         elevated=sum(1 for a in active_alerts if a.severity.value == 'elevated'),
     )
 
-    now = datetime.utcnow()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
     month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     hectares_lost_this_month = (
         db.query(func.coalesce(func.sum(DegradationEvent.hectares_lost), 0.0))
@@ -80,9 +81,11 @@ def notify_test(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    require_reviewer(current_user)
     alert = db.query(Alert).filter(Alert.id == alert_id).first()
     if alert is None:
         raise HTTPException(status_code=404, detail="Alert not found")
+    require_alert_access(current_user, alert)
 
     try:
         result = simulate_notification(db, alert, payload.channel)

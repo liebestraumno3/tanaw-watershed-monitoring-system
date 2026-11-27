@@ -915,6 +915,7 @@ def test_worker_cycle_and_real_job_webhook_dispatch_gating_and_resilience(
         return httpx.Response(204, request=req)
 
     monkeypatch.setattr(httpx, "post", fake_httpx_post)
+    monkeypatch.setattr("app.services.notification_dispatcher.time.sleep", lambda _secs: None)
 
     try:
         # 1. Cold-start backfill via run_worker_cycle -> newly persisted BOTH event in Norzagaray fires webhook
@@ -1019,7 +1020,7 @@ def test_worker_cycle_and_real_job_webhook_dispatch_gating_and_resilience(
             summary_timeout = worker_module.run_worker_cycle(today=date(2026, 3, 10))
         assert summary_timeout["scheduled_job_id"] is not None
         assert summary_timeout["executed_job_status"] == "complete"
-        assert len(webhook_calls) == 3
+        assert len(webhook_calls) == 5
         assert any("Outbound webhook dispatch failed" in r.message for r in caplog.records)
         with SessionFactory() as db:
             t_job = (
@@ -1038,7 +1039,7 @@ def test_worker_cycle_and_real_job_webhook_dispatch_gating_and_resilience(
             summary_500 = worker_module.run_worker_cycle(today=date(2026, 3, 16))
         assert summary_500["scheduled_job_id"] is not None
         assert summary_500["executed_job_status"] == "complete"
-        assert len(webhook_calls) == 4
+        assert len(webhook_calls) == 8
         assert any("Outbound webhook dispatch failed" in r.message for r in caplog.records)
         with SessionFactory() as db:
             f_job = (

@@ -9,12 +9,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.api.routers.auth import require_province_admin
 from app.core.authorization import require_reviewer
 from app.core.deps import get_current_user
 from app.core.enums import ProcessingStatus
 from app.db.session import SessionLocal, get_db
 from app.models.models import NdviScene, ProcessingJob, User
 from app.schemas.scenes import MockProcessOut, ProcessingJobOut, SceneImageOut, SceneOut
+from app.services import raster_storage
+from app.services.feedback_export import export_verified_feedback
 from app.services.scene_jobs import enqueue_processing_job, run_real_scene_job
 
 router = APIRouter()
@@ -100,6 +103,16 @@ def get_processing_job(
     if job is None:
         raise HTTPException(status_code=404, detail="Processing job not found")
     return _job_response(job, db)
+
+
+@router.post("/export-feedback")
+def export_feedback_dataset(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_province_admin),
+):
+    """Export reviewer-verified detections to a training CSV (province-wide admins only)."""
+    output_path = raster_storage.get_raster_storage_root() / "feedback" / "verified_feedback.csv"
+    return export_verified_feedback(db, output_path)
 
 
 def _job_response(job: ProcessingJob, db: Session | None = None) -> ProcessingJobOut:

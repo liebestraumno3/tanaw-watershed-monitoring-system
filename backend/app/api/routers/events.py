@@ -1,5 +1,6 @@
+import json
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -86,6 +87,24 @@ def _event_list_item(event: DegradationEvent) -> EventListItem:
     )
 
 
+def _parse_int_id_list(raw: Any) -> list[int]:
+    """Parse a list/tuple or JSON-encoded array string into integer IDs."""
+    if raw is None:
+        return []
+    items: Any = raw
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return []
+        try:
+            items = json.loads(text)
+        except (ValueError, TypeError):
+            return []
+    if not isinstance(items, (list, tuple)):
+        return []
+    return [item for item in items if isinstance(item, int) and not isinstance(item, bool)]
+
+
 def _build_co_occurrence_rows(
     db: Session, event: DegradationEvent,
 ) -> tuple[List[DamCorrelationItem], List[FloodCorrelationItem]]:
@@ -96,11 +115,11 @@ def _build_co_occurrence_rows(
     dam_ids: List[int] = []
     flood_ids: List[int] = []
     for a in alerts:
-        dam_ids.extend(a.correlated_dam_ids or [])
-        flood_ids.extend(a.correlated_flood_ids or [])
+        dam_ids.extend(_parse_int_id_list(a.correlated_dam_ids))
+        flood_ids.extend(_parse_int_id_list(a.correlated_flood_ids))
 
-    unique_dam_ids = list({i for i in dam_ids if isinstance(i, int)})
-    unique_flood_ids = list({i for i in flood_ids if isinstance(i, int)})
+    unique_dam_ids = list(dict.fromkeys(dam_ids))
+    unique_flood_ids = list(dict.fromkeys(flood_ids))
 
     if unique_dam_ids:
         dams = db.query(DamLevel).filter(DamLevel.id.in_(unique_dam_ids)).all()

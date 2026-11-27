@@ -180,6 +180,11 @@ def test_real_scene_job_mixed_sentinel2_baseline_landsat_current_end_to_end(
     monkeypatch.setattr(fetch_scenes, "query_scenes", fake_query_scenes)
     monkeypatch.setattr(fetch_scenes, "download_composite_scene_with_metadata", fake_download)
     monkeypatch.setattr(fetch_scenes, "fetch_jrc_max_extent_mask", fake_jrc_unavailable)
+    monkeypatch.setattr(
+        ml_persistence,
+        "_resolve_water_mask_path",
+        lambda *, raster=None, water_mask_path=None: None,
+    )
 
     db = SessionLocal()
     try:

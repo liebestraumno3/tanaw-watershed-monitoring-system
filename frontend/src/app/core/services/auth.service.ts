@@ -4,8 +4,8 @@ import { Observable, tap } from 'rxjs';
 
 export interface LoginResponse {
   access_token: string;
-  token_type: string;
-  office: string;
+  token_type?: string;
+  office?: string | null;
   role: string;
   municipality: string | null;
 }
@@ -22,10 +22,30 @@ export class AuthService {
       .pipe(
         tap((res) => {
           localStorage.setItem('access_token', res.access_token);
-          localStorage.setItem('office', res.office);
-          localStorage.setItem('role', res.role);
-          if (res.municipality) {
-            localStorage.setItem('municipality', res.municipality);
+
+          const resolvedOffice =
+            this.sanitizeStorageValue(res.office) ??
+            this.sanitizeStorageValue(res.role);
+          if (resolvedOffice) {
+            localStorage.setItem('office', resolvedOffice);
+          } else {
+            localStorage.removeItem('office');
+          }
+
+          const resolvedRole = this.sanitizeStorageValue(res.role);
+          if (resolvedRole) {
+            localStorage.setItem('role', resolvedRole);
+          } else {
+            localStorage.removeItem('role');
+          }
+
+          const resolvedMunicipality = this.sanitizeStorageValue(
+            res.municipality
+          );
+          if (resolvedMunicipality) {
+            localStorage.setItem('municipality', resolvedMunicipality);
+          } else {
+            localStorage.removeItem('municipality');
           }
         })
       );
@@ -47,16 +67,24 @@ export class AuthService {
   }
 
   getOfficeLabel(): string {
-    const office = localStorage.getItem('office');
-    const municipality = localStorage.getItem('municipality');
+    const office = (
+      this.sanitizeStorageValue(localStorage.getItem('office')) ??
+      this.sanitizeStorageValue(localStorage.getItem('role'))
+    )?.toLowerCase();
+    const municipality = this.sanitizeStorageValue(
+      localStorage.getItem('municipality')
+    );
 
     const officeNames: Record<string, string> = {
       pdrrmo: 'PDRRMO',
       drrmo: 'DRRMO',
+      municipal_drrmo: 'DRRMO',
       denr: 'DENR',
     };
 
-    const officeLabel = office ? (officeNames[office] || office.toUpperCase()) : 'OPERATIONS';
+    const officeLabel = office
+      ? officeNames[office] || office.toUpperCase()
+      : 'OPERATIONS';
 
     if (municipality) {
       const muniNames: Record<string, string> = {
@@ -64,9 +92,25 @@ export class AuthService {
         drt: 'Doña Remedios Trinidad',
         san_jose_del_monte: 'San Jose del Monte',
       };
-      return `${officeLabel}: ${muniNames[municipality] || municipality}`;
+      const muniKey = municipality.toLowerCase();
+      return `${officeLabel}: ${muniNames[muniKey] || municipality}`;
     }
 
     return `${officeLabel}: Province-wide`;
+  }
+
+  private sanitizeStorageValue(value: string | null | undefined): string | null {
+    if (typeof value !== 'string') {
+      return null;
+    }
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return null;
+    }
+    const lowered = trimmed.toLowerCase();
+    if (lowered === 'undefined' || lowered === 'null') {
+      return null;
+    }
+    return trimmed;
   }
 }

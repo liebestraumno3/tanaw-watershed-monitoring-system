@@ -50,10 +50,13 @@ JRC_GLOBAL_SURFACE_WATER_IMAGE = "JRC/GSW1_4/GlobalSurfaceWater"
 DEFAULT_JRC_WATER_MASK_PATH = (
     Path(__file__).resolve().parents[1] / "data" / "raw" / "angat_jrc_max_extent.tif"
 )
-COPERNICUS_DEM_COLLECTION = "COPERNICUS/DEM/GLO30"
+COPERNICUS_DEM_COLLECTION = "COPERNICUS/DEM/GLO30_2024_1"
 IMERG_PRECIPITATION_COLLECTION = "NASA/GPM_L3/IMERG_V07"
 FIRMS_COLLECTION = "FIRMS"
 ALPHAEARTH_EMBEDDING_COLLECTION = "GOOGLE/SATELLITE_EMBEDDING/V1/ANNUAL"
+S1_GRD_COLLECTION = "COPERNICUS/S1_GRD"
+SAR_DISTURBANCE_VH_DELTA_DB_THRESHOLD = -1.5
+CLOUD_ESCALATION_THRESHOLDS = (50.0, 80.0)
 FIRMS_BUFFER_METERS = 250.0
 COMPOUND_SIGNALS_SIDECAR_SUFFIX = ".compound-signals.json"
 DEFAULT_DEM_CACHE_PATH = (
@@ -129,12 +132,30 @@ def compute_usable_coverage_pct(
     return min(100.0, max(0.0, round(pct, 2)))
 
 
+def recommended_scale_m(source: str) -> int:
+    """Return recommended export resolution in meters (10 m Sentinel-2, 30 m Landsat)."""
+    return 30 if (source or "").strip().lower() == "landsat" else 10
+
+
+def _cloud_escalation_ladder(
+    requested_cloud_pct: float,
+    *,
+    allow_cloud_escalation: bool = True,
+) -> list[float]:
+    req = float(requested_cloud_pct)
+    if not allow_cloud_escalation:
+        return [req]
+    return sorted({float(c) for c in (req, *CLOUD_ESCALATION_THRESHOLDS) if float(c) >= req})
+
+
 def build_acquisition_metadata(
     requested_source: str,
     selected_source: str,
     count: int,
     *,
     composite_used: bool,
+    effective_cloud_pct: float | None = None,
+    requested_cloud_pct: float | None = None,
 ) -> dict[str, Any]:
     """Summarize imagery quality, composite eligibility, and fallback warnings."""
     req = requested_source.lower()
@@ -179,7 +200,20 @@ def build_acquisition_metadata(
     else:
         imagery_mode = "sentinel2_median_composite"
 
-    return {
+    cloud_threshold_escalated = (
+        effective_cloud_pct is not None
+        and requested_cloud_pct is not None
+        and float(effective_cloud_pct) > float(requested_cloud_pct)
+        and int(count) > 0
+    )
+    if cloud_threshold_escalated:
+        quality_warnings.append(
+            f"Monsoon cloud threshold escalated from {float(requested_cloud_pct):.0f}% "
+            f"to {float(effective_cloud_pct):.0f}% for cloud-masked median compositing "
+            "(residual cloud-shadow gaps possible)."
+        )
+
+    metadata: dict[str, Any] = {
         "requested_source": req,
         "selected_source": sel,
         "collection_id": COLLECTIONS[sel],
@@ -189,31 +223,41 @@ def build_acquisition_metadata(
         "fallback_used": bool(is_landsat or is_single_scene),
         "fallback_reasons": fallback_reasons,
         "quality_warnings": quality_warnings,
+        "cloud_threshold_escalated": cloud_threshold_escalated,
     }
+    if effective_cloud_pct is not None:
+        metadata["effective_cloud_pct"] = float(effective_cloud_pct)
+    if requested_cloud_pct is not None:
+        metadata["requested_cloud_pct"] = float(requested_cloud_pct)
+    return metadata
 
 
-def query_scenes(query: SceneQuery, ee_module: Any | None = None) -> dict:
+def query_scenes(
+    query: SceneQuery,
+    ee_module: Any | None = None,
+    *,
+    allow_cloud_escalation: bool = True,
+) -> dict:
     """Return metadata for the best available source, preferring Sentinel-2.
 
     The function intentionally returns metadata rather than downloading pixels;
     callers can use ``image.getDownloadURL`` after reviewing the selected scene.
     """
     ee = ee_module or initialize_earth_engine()
-    preferred = _collection(ee, query)
-    count = int(preferred.size().getInfo())
-    selected_source = query.source.lower()
-    if count == 0 and selected_source == "sentinel-2":
-        fallback = _collection(ee, SceneQuery(
-            query.date_start, query.date_end, query.cloud_pct, "landsat"
-        ))
-        count = int(fallback.size().getInfo())
-        selected_source = "landsat"
+    _, selected_query, count = _resolve_collection(
+        ee,
+        query,
+        allow_cloud_escalation=allow_cloud_escalation,
+    )
+    selected_source = selected_query.source.lower()
     composite_eligible = count > 1
     acq = build_acquisition_metadata(
         query.source,
         selected_source,
         count,
         composite_used=composite_eligible,
+        effective_cloud_pct=selected_query.cloud_pct,
+        requested_cloud_pct=query.cloud_pct,
     )
     return {
         "status": "ok",
@@ -223,6 +267,8 @@ def query_scenes(query: SceneQuery, ee_module: Any | None = None) -> dict:
         "date_start": query.date_start,
         "date_end": query.date_end,
         "cloud_pct": query.cloud_pct,
+        "effective_cloud_pct": selected_query.cloud_pct,
+        "cloud_threshold_escalated": acq["cloud_threshold_escalated"],
         "bounds": ANGAT_BOUNDS,
         "composite_eligible": composite_eligible,
         "fallback_used": acq["fallback_used"],
@@ -231,17 +277,43 @@ def query_scenes(query: SceneQuery, ee_module: Any | None = None) -> dict:
     }
 
 
-def _resolve_collection(ee: Any, query: SceneQuery) -> tuple[Any, SceneQuery, int]:
-    selected_query = query
-    collection = _collection(ee, selected_query)
-    count = int(collection.size().getInfo())
-    if count == 0 and query.source.lower() == "sentinel-2":
-        selected_query = SceneQuery(
-            query.date_start, query.date_end, query.cloud_pct, "landsat"
-        )
-        collection = _collection(ee, selected_query)
-        count = int(collection.size().getInfo())
-    return collection, selected_query, count
+def _resolve_collection(
+    ee: Any,
+    query: SceneQuery,
+    *,
+    allow_cloud_escalation: bool = True,
+) -> tuple[Any, SceneQuery, int]:
+    req_source = query.source.lower()
+    ladder = _cloud_escalation_ladder(
+        query.cloud_pct,
+        allow_cloud_escalation=allow_cloud_escalation,
+    )
+    sources_to_try = ("sentinel-2", "landsat") if req_source == "sentinel-2" else (req_source,)
+    last_collection = None
+    for candidate_source in sources_to_try:
+        for cloud_thresh in ladder:
+            candidate_query = (
+                query
+                if candidate_source == req_source and cloud_thresh == float(query.cloud_pct)
+                else SceneQuery(
+                    query.date_start,
+                    query.date_end,
+                    cloud_thresh,
+                    candidate_source,
+                )
+            )
+            collection = _collection(ee, candidate_query)
+            count = int(collection.size().getInfo())
+            last_collection = collection
+            if count > 0:
+                return collection, candidate_query, count
+
+    fallback_source = "landsat" if req_source == "sentinel-2" else req_source
+    return (
+        last_collection,
+        SceneQuery(query.date_start, query.date_end, query.cloud_pct, fallback_source),
+        0,
+    )
 
 
 def _mask_s2_invalid(image: Any) -> Any:
@@ -486,12 +558,17 @@ def download_composite_scene_with_metadata(
     *,
     timeout: float = 120.0,
     max_retries: int = 3,
+    allow_cloud_escalation: bool = True,
 ) -> tuple[Path, dict[str, Any]]:
     """Download a cloud-masked median composite (or fallback) and return quality metadata."""
     if tile_count < 1:
         raise ValueError("tile_count must be at least 1")
     ee = ee_module or initialize_earth_engine()
-    collection, selected_query, count = _resolve_collection(ee, query)
+    collection, selected_query, count = _resolve_collection(
+        ee,
+        query,
+        allow_cloud_escalation=allow_cloud_escalation,
+    )
     if count == 0:
         raise RuntimeError("No matching satellite scene found")
 
@@ -534,6 +611,8 @@ def download_composite_scene_with_metadata(
             source_lower,
             count,
             composite_used=True,
+            effective_cloud_pct=selected_query.cloud_pct,
+            requested_cloud_pct=query.cloud_pct,
         )
         return dest, metadata
 
@@ -561,6 +640,8 @@ def download_composite_scene_with_metadata(
         source_lower,
         count,
         composite_used=False,
+        effective_cloud_pct=selected_query.cloud_pct,
+        requested_cloud_pct=query.cloud_pct,
     )
     return dest, metadata
 
@@ -890,7 +971,7 @@ def fetch_candidate_terrain(
     dem_cache_path: str | Path | None = None,
     force_refresh: bool = False,
 ) -> list[dict[str, float | None]]:
-    """Compute mean COPERNICUS/DEM/GLO30 elevation_m and slope_deg per candidate cluster."""
+    """Compute mean COPERNICUS/DEM/GLO30_2024_1 elevation_m and slope_deg per candidate cluster."""
     geom_list = list(geometries)
     if not geom_list:
         return []
@@ -940,7 +1021,7 @@ def fetch_candidate_terrain(
             )
         return results
     except Exception as exc:
-        logger.warning("COPERNICUS/DEM/GLO30 terrain enrichment failed: %s", exc)
+        logger.warning("COPERNICUS/DEM/GLO30_2024_1 terrain enrichment failed: %s", exc)
         return [{"elevation_m": None, "slope_deg": None} for _ in geom_list]
 
 
@@ -1167,6 +1248,153 @@ def fetch_candidate_embedding_drift(
         return [{"embedding_drift_score": None} for _ in geom_list]
 
 
+def _build_s1_collection(ee: Any, date_start: str, date_end: str) -> Any:
+    collection = (
+        ee.ImageCollection(S1_GRD_COLLECTION)
+        .filterBounds(ee.Geometry.Rectangle(list(ANGAT_BOUNDS)))
+        .filterDate(date_start, date_end)
+    )
+    if hasattr(collection, "filter") and hasattr(ee, "Filter"):
+        if hasattr(ee.Filter, "eq"):
+            collection = collection.filter(ee.Filter.eq("instrumentMode", "IW"))
+        if hasattr(ee.Filter, "listContains"):
+            collection = collection.filter(
+                ee.Filter.listContains("transmitterReceiverPolarisation", "VH")
+            )
+            collection = collection.filter(
+                ee.Filter.listContains("transmitterReceiverPolarisation", "VV")
+            )
+    return collection
+
+
+def query_sentinel1_sar(
+    date_start: str | date | datetime,
+    date_end: str | date | datetime,
+    ee_module: Any | None = None,
+) -> dict[str, Any]:
+    """Query cloud-penetrating Sentinel-1 GRD IW VH+VV scenes over ANGAT_BOUNDS."""
+    start_str = _parse_date(date_start).isoformat()
+    end_str = _parse_date(date_end).isoformat()
+    base = {
+        "collection_id": S1_GRD_COLLECTION,
+        "date_start": start_str,
+        "date_end": end_str,
+        "bounds": ANGAT_BOUNDS,
+        "instrument_mode": "IW",
+        "polarisations": ["VH", "VV"],
+    }
+    ee = _try_init_ee(ee_module)
+    if ee is None:
+        return {**base, "status": "unavailable", "count": 0}
+    try:
+        collection = _build_s1_collection(ee, start_str, end_str)
+        count = int(collection.size().getInfo()) if hasattr(collection, "size") else 0
+        return {
+            **base,
+            "status": "ok" if count > 0 else "empty",
+            "count": count,
+        }
+    except Exception as exc:
+        logger.warning("Sentinel-1 SAR query failed: %s", exc)
+        return {**base, "status": "unavailable", "count": 0}
+
+
+def compute_sar_change_signal(
+    candidate_geometries: Sequence[Any],
+    *,
+    date_start: str | date | datetime,
+    date_end: str | date | datetime,
+    historical_date_start: str | date | datetime | None = None,
+    historical_date_end: str | date | datetime | None = None,
+    ee_module: Any | None = None,
+) -> list[dict[str, Any]]:
+    """Compute per-candidate Sentinel-1 VH backscatter delta (dB) and disturbance flag."""
+    geom_list = list(candidate_geometries)
+    if not geom_list:
+        return []
+
+    curr_start = _parse_date(date_start)
+    curr_end = _parse_date(date_end)
+    if historical_date_start is not None and historical_date_end is not None:
+        hist_start = _parse_date(historical_date_start)
+        hist_end = _parse_date(historical_date_end)
+    elif historical_date_end is not None:
+        hist_end = _parse_date(historical_date_end)
+        hist_start = hist_end - (curr_end - curr_start)
+    elif historical_date_start is not None:
+        hist_start = _parse_date(historical_date_start)
+        hist_end = hist_start + (curr_end - curr_start)
+    else:
+        hist_start = curr_start - timedelta(days=365)
+        hist_end = curr_end - timedelta(days=365)
+
+    unavailable = [{"sar_delta_vh_db": None, "sar_disturbance_flag": None} for _ in geom_list]
+    ee = _try_init_ee(ee_module)
+    if ee is None:
+        return unavailable
+
+    try:
+        curr_col = _build_s1_collection(ee, curr_start.isoformat(), curr_end.isoformat())
+        hist_col = _build_s1_collection(ee, hist_start.isoformat(), hist_end.isoformat())
+        if (hasattr(curr_col, "size") and int(curr_col.size().getInfo()) <= 0) or (
+            hasattr(hist_col, "size") and int(hist_col.size().getInfo()) <= 0
+        ):
+            return unavailable
+
+        curr_vh_col = curr_col.select("VH") if hasattr(curr_col, "select") else curr_col
+        hist_vh_col = hist_col.select("VH") if hasattr(hist_col, "select") else hist_col
+        curr_img = (
+            curr_vh_col.median()
+            if hasattr(curr_vh_col, "median")
+            else curr_vh_col.first()
+        )
+        hist_img = (
+            hist_vh_col.median()
+            if hasattr(hist_vh_col, "median")
+            else hist_vh_col.first()
+        )
+        reducer = ee.Reducer.mean()
+        results: list[dict[str, Any]] = []
+        for geom in geom_list:
+            ee_geom = _geometry_to_ee(ee, geom)
+            curr_info = (
+                curr_img.reduceRegion(
+                    reducer=reducer,
+                    geometry=ee_geom,
+                    scale=10,
+                    maxPixels=int(1e8),
+                ).getInfo()
+                or {}
+            )
+            hist_info = (
+                hist_img.reduceRegion(
+                    reducer=reducer,
+                    geometry=ee_geom,
+                    scale=10,
+                    maxPixels=int(1e8),
+                ).getInfo()
+                or {}
+            )
+            curr_vh = coerce_finite_float(curr_info.get("VH"))
+            hist_vh = coerce_finite_float(hist_info.get("VH"))
+            if curr_vh is None or hist_vh is None:
+                results.append({"sar_delta_vh_db": None, "sar_disturbance_flag": None})
+            else:
+                delta_vh_db = round(float(curr_vh - hist_vh), 4)
+                results.append(
+                    {
+                        "sar_delta_vh_db": delta_vh_db,
+                        "sar_disturbance_flag": bool(
+                            delta_vh_db <= SAR_DISTURBANCE_VH_DELTA_DB_THRESHOLD
+                        ),
+                    }
+                )
+        return results
+    except Exception as exc:
+        logger.warning("Sentinel-1 SAR change signal enrichment failed: %s", exc)
+        return unavailable
+
+
 def enrich_scene_compound_signals(
     geometries: Sequence[Any],
     *,
@@ -1222,12 +1450,24 @@ def enrich_scene_compound_signals(
         baseline_year=hist_day.year if hist_day is not None else ref_day.year - 1,
         ee_module=ee,
     )
+    if ee is not None and hasattr(ee, "Filter") and geom_list:
+        sar_signals = compute_sar_change_signal(
+            geom_list,
+            date_start=date_start or (ref_day - timedelta(days=20)),
+            date_end=date_end or ref_day,
+            historical_date_start=historical_date_start,
+            historical_date_end=historical_date_end,
+            ee_module=ee,
+        )
+    else:
+        sar_signals = [{"sar_delta_vh_db": None, "sar_disturbance_flag": None} for _ in geom_list]
 
     candidate_signals: list[dict[str, Any]] = []
     for idx in range(len(geom_list)):
         t_row = terrain[idx] if idx < len(terrain) else {}
         f_row = firms[idx] if idx < len(firms) else {}
         e_row = embeddings[idx] if idx < len(embeddings) else {}
+        s_row = sar_signals[idx] if idx < len(sar_signals) else {}
         candidate_signals.append(
             {
                 "elevation_m": t_row.get("elevation_m"),
@@ -1237,6 +1477,8 @@ def enrich_scene_compound_signals(
                 "thermal_hotspot_detected": f_row.get("thermal_hotspot_detected"),
                 "firms_max_brightness": f_row.get("firms_max_brightness"),
                 "embedding_drift_score": e_row.get("embedding_drift_score"),
+                "sar_delta_vh_db": s_row.get("sar_delta_vh_db"),
+                "sar_disturbance_flag": s_row.get("sar_disturbance_flag"),
             }
         )
 

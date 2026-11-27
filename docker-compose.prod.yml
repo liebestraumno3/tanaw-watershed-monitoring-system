@@ -44,6 +44,18 @@ services:
       - ${GEE_SERVICE_ACCOUNT_JSON_PATH:?GEE_SERVICE_ACCOUNT_JSON_PATH is required}:/run/secrets/gee-key.json:ro
     ports:
       - "${BACKEND_BIND_ADDRESS:-127.0.0.1}:8000:8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=5)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     command: ["/app/entrypoint.sh"]
 
   worker:
@@ -55,7 +67,7 @@ services:
       db:
         condition: service_healthy
       backend:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - path: backend/.env
         required: false
@@ -68,6 +80,8 @@ services:
       SCAN_INTERVAL_DAYS: ${SCAN_INTERVAL_DAYS:-4}
       JOB_STALE_TIMEOUT_MINUTES: ${JOB_STALE_TIMEOUT_MINUTES:-30}
       WORKER_POLL_SECONDS: ${WORKER_POLL_SECONDS:-15}
+      ENABLE_PAGASA_POLLER: ${ENABLE_PAGASA_POLLER:-true}
+      PAGASA_POLL_INTERVAL_MINUTES: ${PAGASA_POLL_INTERVAL_MINUTES:-360}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
       BOOTSTRAP_ADMIN_NAME: ${BOOTSTRAP_ADMIN_NAME:-TANAW Administrator}
@@ -84,7 +98,8 @@ services:
       context: ./frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:4200:80"
 

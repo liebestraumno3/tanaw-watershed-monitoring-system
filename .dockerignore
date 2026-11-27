@@ -4,7 +4,17 @@
 .env.*
 backend/.env
 backend/gee-key.json
+backend/debug_*.py
+__pycache__
 **/__pycache__/
+.pytest_cache
 **/.pytest_cache/
+*.py[cod]
+*.sqlite*
+*.db
 ml/data/raw/
 frontend/node_modules/
+frontend/dist/
+.venv/
+venv/
+tanaw_accuracy_validation.md

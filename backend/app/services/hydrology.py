@@ -75,6 +75,13 @@ MONSOON_PRESETS: dict[str, dict[str, Any]] = {
     },
 }
 
+LIGHT_RAIN_24H_SCENARIO: dict[str, Any] = {
+    "scenario_name": "light_rain_24h",
+    "label": "Light Rain / Live Forecast Reference (10mm / 24h)",
+    "rainfall_mm": 10.0,
+    "duration_hours": 24.0,
+}
+
 _MUNICIPALITY_CENTERS: dict[Municipality, tuple[float, float]] = {
     Municipality.NORZAGARAY: (121.055, 14.920),
     Municipality.DRT: (121.150, 15.025),
@@ -330,23 +337,51 @@ def scs_runoff_depth_mm(rainfall_mm: float, curve_number_adj: float) -> float:
     return (excess * excess) / (excess + s_ret)
 
 
+def _resolve_scenario_label(scenario_name: str, rainfall_mm: float, duration_hours: float) -> str:
+    preset_info = MONSOON_PRESETS.get(scenario_name)
+    if preset_info is not None:
+        return str(preset_info["label"])
+    if scenario_name == LIGHT_RAIN_24H_SCENARIO["scenario_name"]:
+        return str(LIGHT_RAIN_24H_SCENARIO["label"])
+    return f"Custom Storm ({rainfall_mm:.0f}mm / {duration_hours:.1f}h)"
+
+
 def classify_runoff_risk_tier(
     *,
     flood_volume_delta_m3: float,
-    runoff_volume_pre_m3: float,
-    peak_discharge_pre_m3s: float,
+    runoff_volume_pre_m3: float = 0.0,
+    peak_discharge_pre_m3s: float = 0.0,
     peak_discharge_delta_m3s: float,
     slope_deg: float,
 ) -> RunoffRiskTier:
-    """Classify hydrological flash-flood escalation into RunoffRiskTier."""
-    peak_surge_ratio = peak_discharge_delta_m3s / max(peak_discharge_pre_m3s, 0.01)
-    vol_increase_ratio = flood_volume_delta_m3 / max(runoff_volume_pre_m3, 1.0)
+    """Classify hydrological flash-flood escalation into RunoffRiskTier.
 
-    if flood_volume_delta_m3 >= 5000.0 or (peak_surge_ratio >= 0.75 and slope_deg >= 20.0):
+    Uses absolute physical thresholds on runoff volume delta, peak discharge
+    delta, and steep-slope terrain hazard so risk tiers escalate monotonically
+    with rainfall intensity.
+    """
+    _ = (runoff_volume_pre_m3, peak_discharge_pre_m3s)
+    vol_delta = max(0.0, float(flood_volume_delta_m3))
+    qp_delta = max(0.0, float(peak_discharge_delta_m3s))
+    slope = float(slope_deg)
+
+    if (
+        vol_delta >= 5000.0
+        or qp_delta >= 0.45
+        or (slope >= 30.0 and (vol_delta >= 2500.0 or qp_delta >= 0.22))
+    ):
         return RunoffRiskTier.CRITICAL
-    if flood_volume_delta_m3 >= 1500.0 or vol_increase_ratio >= 0.40:
+    if (
+        vol_delta >= 1500.0
+        or qp_delta >= 0.16
+        or (slope >= 25.0 and (vol_delta >= 1200.0 or qp_delta >= 0.12))
+    ):
         return RunoffRiskTier.HIGH
-    if flood_volume_delta_m3 >= 300.0 or vol_increase_ratio >= 0.15:
+    if (
+        vol_delta >= 300.0
+        or qp_delta >= 0.08
+        or (slope >= 20.0 and vol_delta >= 200.0)
+    ):
         return RunoffRiskTier.MODERATE
     return RunoffRiskTier.LOW
 
@@ -408,9 +443,8 @@ def compute_runoff_hydraulics(
     vol_post_m3 = (q_post_mm / 1000.0) * area_m2
     vol_delta_m3 = max(0.0, vol_post_m3 - vol_pre_m3)
 
-    d_eff_hr = min(dur_hr, 1.0)
-    tp_pre_hr = (d_eff_hr / 2.0) + 0.6 * (tc_pre_min / 60.0)
-    tp_post_hr = (d_eff_hr / 2.0) + 0.6 * (tc_post_min / 60.0)
+    tp_pre_hr = (dur_hr / 2.0) + 0.6 * (tc_pre_min / 60.0)
+    tp_post_hr = (dur_hr / 2.0) + 0.6 * (tc_post_min / 60.0)
 
     area_km2 = ha / 100.0
     qp_pre_m3s = (0.208 * area_km2 * q_pre_mm) / tp_pre_hr
@@ -425,12 +459,7 @@ def compute_runoff_hydraulics(
         slope_deg=theta_deg,
     )
 
-    preset_info = MONSOON_PRESETS.get(scenario_name)
-    scenario_label = (
-        str(preset_info["label"])
-        if preset_info is not None
-        else f"Custom Storm ({p_mm:.0f}mm / {dur_hr:.1f}h)"
-    )
+    scenario_label = _resolve_scenario_label(scenario_name, p_mm, dur_hr)
 
     return HydraulicsComputation(
         scenario_name=scenario_name,
@@ -470,6 +499,29 @@ def compute_runoff_hydraulics(
         peak_discharge_post_m3s=round(qp_post_m3s, 4),
         peak_discharge_delta_m3s=round(qp_delta_m3s, 4),
         risk_tier=risk_tier,
+    )
+
+
+def compute_light_rain_reference(
+    *,
+    hectares_affected: float,
+    slope_deg: float,
+    slope_estimated: bool = False,
+    ndvi_pre: float = DEFAULT_PRE_NDVI,
+    ndvi_post: float = 0.35,
+    antecedent_rain_7d_mm: float | None = None,
+) -> HydraulicsComputation:
+    """Compute the optional 24h light-rain (10 mm / 24h) live-forecast reference scenario."""
+    return compute_runoff_hydraulics(
+        hectares_affected=hectares_affected,
+        slope_deg=slope_deg,
+        slope_estimated=slope_estimated,
+        ndvi_pre=ndvi_pre,
+        ndvi_post=ndvi_post,
+        rainfall_mm=float(LIGHT_RAIN_24H_SCENARIO["rainfall_mm"]),
+        duration_hours=float(LIGHT_RAIN_24H_SCENARIO["duration_hours"]),
+        antecedent_rain_7d_mm=antecedent_rain_7d_mm,
+        scenario_name=str(LIGHT_RAIN_24H_SCENARIO["scenario_name"]),
     )
 
 
@@ -710,11 +762,10 @@ def _row_to_feature(sim: RunoffSimulation) -> HydrologyFeature:
     n_red_pct = ((n_pre - n_post) / n_pre * 100.0) if n_pre > 0 else 0.0
 
     _, amc_condition = amc_adjusted_curve_number(75.0, sim.antecedent_rain_7d_mm)
-    preset_info = MONSOON_PRESETS.get(sim.scenario_name)
-    scenario_label = (
-        str(preset_info["label"])
-        if preset_info is not None
-        else f"Custom Storm ({sim.rainfall_mm:.0f}mm / {sim.duration_hours:.1f}h)"
+    scenario_label = _resolve_scenario_label(
+        sim.scenario_name,
+        float(sim.rainfall_mm),
+        float(sim.duration_hours),
     )
 
     barangays = sim.downstream_barangays
@@ -1182,6 +1233,8 @@ def execute_interactive_simulation(
 ) -> HydrologySimulationResultOut:
     """Run an interactive or event-backed runoff simulation and optionally persist it."""
     preset = MONSOON_PRESETS.get(payload.scenario_name)
+    if preset is None and payload.scenario_name == LIGHT_RAIN_24H_SCENARIO["scenario_name"]:
+        preset = LIGHT_RAIN_24H_SCENARIO
     fields_set = payload.model_fields_set
 
     rainfall_mm = (

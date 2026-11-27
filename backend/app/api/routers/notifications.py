@@ -1,10 +1,11 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from typing import Literal
 
+from app.core.authorization import require_event_access, require_reviewer
 from app.db.session import get_db
 from app.core.deps import get_current_user
-from app.models.models import User
+from app.models.models import DegradationEvent, User
 from app.schemas.notify import (
     NotificationLogIn, NotificationLogOut, NotifySimulateResponse,
     NotifyPreviewOut,
@@ -22,6 +23,17 @@ def simulate_notification_endpoint(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    require_reviewer(current_user)
+    event = (
+        db.query(DegradationEvent)
+        .options(joinedload(DegradationEvent.alerts))
+        .filter(DegradationEvent.id == payload.event_id)
+        .first()
+    )
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    require_event_access(current_user, event)
+
     try:
         log = simulate_event_notification(db, payload.event_id, payload.channel)
     except KeyError as exc:
@@ -50,6 +62,16 @@ def notification_preview(
             status_code=422,
             detail=f"Invalid channel '{channel}'. Allowed: {sorted(ALLOWED_CHANNELS)}",
         )
+    event = (
+        db.query(DegradationEvent)
+        .options(joinedload(DegradationEvent.alerts))
+        .filter(DegradationEvent.id == event_id)
+        .first()
+    )
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    require_event_access(current_user, event)
+
     try:
         data = build_preview(db, event_id, channel)
     except KeyError as exc:

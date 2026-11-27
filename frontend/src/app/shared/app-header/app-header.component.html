@@ -45,7 +45,11 @@
       </div>
     </a>
 
-    <span class="proclamation-tag data-mono" *ngIf="proclamationRef">
+    <span
+      class="proclamation-tag data-mono"
+      *ngIf="proclamationRef"
+      [title]="proclamationRef"
+    >
       {{ proclamationRef }}
     </span>
   </div>

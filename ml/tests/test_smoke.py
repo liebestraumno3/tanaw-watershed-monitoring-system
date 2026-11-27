@@ -602,7 +602,7 @@ class TestSceneDownloadFallback:
         assert output.read_bytes() == b"mock geotiff"
 
 
-def test_sentinel_download_defaults_to_native_10m_and_scl(monkeypatch):
+def test_sentinel_download_defaults_to_native_10m_and_scl(tmp_path, monkeypatch):
     from ingestion.fetch_scenes import BANDS, SceneQuery, download_first_scene
 
     captured = {}
@@ -659,7 +659,7 @@ def test_sentinel_download_defaults_to_native_10m_and_scl(monkeypatch):
     )
     output = download_first_scene(
         SceneQuery("2026-01-01", "2026-01-31"),
-        "native-resolution-scene.tif",
+        tmp_path / "native-resolution-scene.tif",
         ee_module=FakeEE(),
     )
     assert output.read_bytes() == b"mock geotiff"

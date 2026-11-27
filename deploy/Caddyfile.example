@@ -1,0 +1,40 @@
+# Example Caddy reverse-proxy configuration for TANAW production deployment.
+# Replace tanaw.example.gov.ph (or set TANAW_DOMAIN) with your public domain.
+# Caddy automatically provisions and renews Let's Encrypt TLS certificates.
+
+{$TANAW_DOMAIN:tanaw.example.gov.ph} {
+    encode zstd gzip
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    @api {
+        path /auth/* /watershed/* /alerts/* /events/* /dam-levels/* /flood-reports/* \
+             /scenes/* /dashboard/* /imagery/* /notifications/* /public/* \
+             /threat-matrix/* /hydrology/* /environmental-alerts/* \
+             /health /ready
+    }
+
+    handle @api {
+        reverse_proxy 127.0.0.1:8000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Request-ID {http.request.uuid}
+        }
+    }
+
+    handle_path /api/* {
+        reverse_proxy 127.0.0.1:8000 {
+            header_up X-Real-IP {remote_host}
+            header_up X-Request-ID {http.request.uuid}
+        }
+    }
+
+    handle {
+        reverse_proxy 127.0.0.1:4200
+    }
+}

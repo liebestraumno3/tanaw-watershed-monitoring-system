@@ -20,6 +20,7 @@ we expect (< 1% of a typical 1024×1024 Angat tile after NDVI masking).
 from __future__ import annotations
 
 from collections import deque
+import math
 from typing import Dict, List, Optional
 
 import numpy as np
@@ -93,7 +94,7 @@ def detect(
     delta_ndvi: Optional[NDArrayF] = None,
     ndvi_threshold: float = 0.35,
     delta_threshold: float = -0.15,
-    min_pixel_area: int = 6,
+    min_pixel_area: Optional[int] = None,
     pixel_size_m: float = 10.0,
 ) -> List[dict]:
     """
@@ -141,6 +142,15 @@ def detect(
         raise ValueError(
             f"delta_ndvi shape {delta_ndvi.shape} must match ndvi {ndvi.shape}"
         )
+    if pixel_size_m <= 0:
+        raise ValueError(f"pixel_size_m must be positive; got {pixel_size_m}")
+
+    if min_pixel_area is None:
+        effective_min_pixel_area = max(1, math.ceil(2000.0 / (pixel_size_m ** 2)))
+    else:
+        if min_pixel_area < 1:
+            raise ValueError(f"min_pixel_area must be >= 1; got {min_pixel_area}")
+        effective_min_pixel_area = int(min_pixel_area)
 
     valid = np.isfinite(ndvi)
     low_ndvi = valid & (ndvi < ndvi_threshold)
@@ -159,13 +169,13 @@ def detect(
         combined = low_ndvi
         flag_mask = low_ndvi
 
-    components = _connected_components(flag_mask, min_pixel_area=min_pixel_area)
+    components = _connected_components(flag_mask, min_pixel_area=effective_min_pixel_area)
     ndvi_f = ndvi.astype(np.float32, copy=False)
     delta_f = delta_ndvi.astype(np.float32, copy=False) if delta_ndvi is not None else None
 
     results: List[dict] = []
     for cluster in components:
-        if len(cluster) < min_pixel_area:
+        if len(cluster) < effective_min_pixel_area:
             continue
         rs = [p[0] for p in cluster]
         cs = [p[1] for p in cluster]
@@ -200,7 +210,7 @@ def detect(
             confidence_score = float(np.clip(0.5 * fraction_low, 0.0, 1.0))
 
         pixel_count = len(cluster)
-        hectares = float(pixel_count) * (pixel_size_m * pixel_size_m) / 10_000.0
+        hectares_estimate = pixel_count * (pixel_size_m ** 2) / 10_000.0
 
         results.append({
             "bbox_row_col": (int(r0), int(c0), int(r1), int(c1)),
@@ -208,7 +218,7 @@ def detect(
             "ndvi_mean": float(np.float32(ndvi_mean)),
             "delta_ndvi_mean": float(np.float32(delta_mean)),
             "pixel_count": int(pixel_count),
-            "hectares_estimate": float(np.float32(hectares)),
+            "hectares_estimate": float(np.float32(hectares_estimate)),
             "confidence_score": float(np.float32(confidence_score)),
             "detector_layer": "rule_based",
         })

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class SceneOut(BaseModel):
@@ -18,8 +18,7 @@ class SceneOut(BaseModel):
     quality_warnings: list[str] = Field(default_factory=list)
     processing_metadata: Optional[dict[str, Any]] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SceneImageOut(BaseModel):
@@ -52,5 +51,4 @@ class ProcessingJobOut(BaseModel):
     max_retries: int = 3
     trigger_source: str = "manual"
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

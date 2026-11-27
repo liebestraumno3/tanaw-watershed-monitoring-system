@@ -1,6 +1,11 @@
 from contextlib import asynccontextmanager
+import json
 import logging
+import os
+from pathlib import Path
+import time
 import traceback
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,6 +38,30 @@ from app.api.routers import (
 logger = logging.getLogger(__name__)
 
 
+def _check_gee_credentials_present() -> bool:
+    key_path = os.getenv("GEE_SERVICE_ACCOUNT_JSON_PATH", "").strip()
+    if not key_path:
+        return False
+    try:
+        return Path(key_path).is_file()
+    except OSError:
+        return False
+
+
+def _check_rf_model_present() -> bool:
+    candidates = (
+        Path("/ml/data/models/angat_rf_temporal.joblib"),
+        Path(__file__).resolve().parents[2] / "ml" / "data" / "models" / "angat_rf_temporal.joblib",
+    )
+    for candidate in candidates:
+        try:
+            if candidate.is_file():
+                return True
+        except OSError:
+            continue
+    return False
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db = SessionLocal()
@@ -60,9 +89,46 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=list(settings.cors_origins),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
 )
+
+
+@app.middleware("http")
+async def request_context_and_security_headers(request: Request, call_next):
+    incoming_request_id = request.headers.get("X-Request-ID", "").strip()
+    request_id = incoming_request_id or uuid4().hex
+    request.state.request_id = request_id
+
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
+
+    response.headers["X-Request-ID"] = request_id
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+
+    log_payload = {
+        "request_id": request_id,
+        "method": request.method,
+        "path": request.url.path,
+        "status_code": response.status_code,
+        "duration_ms": duration_ms,
+    }
+    if settings.log_format == "json":
+        logger.info(json.dumps(log_payload, sort_keys=True))
+    else:
+        logger.info(
+            "request_id=%s method=%s path=%s status_code=%d duration_ms=%.2f",
+            request_id,
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+        )
+    return response
+
 
 app.include_router(auth.router, prefix="/auth", tags=["auth"])
 app.include_router(watershed.router, prefix="/watershed", tags=["watershed"])
@@ -83,6 +149,7 @@ app.include_router(
     tags=["environmental-alerts"],
 )
 
+
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.error("Unhandled exception: %s", traceback.format_exc())
@@ -99,10 +166,15 @@ def health():
 
 @app.get("/ready", tags=["system"])
 def ready():
-    """Readiness probe that verifies the API can reach its database."""
+    """Readiness probe verifying database connectivity plus non-blocking diagnostics."""
     try:
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Database is not ready") from exc
-    return {"status": "ready"}
+    return {
+        "status": "ready",
+        "database": "ok",
+        "gee_credentials_present": _check_gee_credentials_present(),
+        "rf_model_present": _check_rf_model_present(),
+    }

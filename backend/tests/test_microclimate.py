@@ -671,6 +671,14 @@ def test_postgis_sustained_clusters_sql_and_branch() -> None:
 def test_all_environmental_alert_endpoints_geojson_and_rbac() -> None:
     db = SessionLocal()
     try:
+        base_erosion_rows = db.query(EnvironmentalRiskAlert).filter(
+            EnvironmentalRiskAlert.alert_type == EnvironmentalAlertType.EROSION_LANDSLIDE
+        ).all()
+        base_total = len(base_erosion_rows)
+        base_active = sum(1 for r in base_erosion_rows if r.status != AlertStatus.ACKNOWLEDGED)
+        base_critical = sum(1 for r in base_erosion_rows if r.risk_level == "critical")
+        base_watch = sum(1 for r in base_erosion_rows if r.risk_level == "watch")
+
         now = _naive_now()
         scene_old = _make_scene(db, capture_date=now - timedelta(days=45))
         scene_new = _make_scene(db, capture_date=now - timedelta(days=5))
@@ -738,9 +746,9 @@ def test_all_environmental_alert_endpoints_geojson_and_rbac() -> None:
         assert res_all.status_code == 200
         fc = res_all.json()
         assert fc["type"] == "FeatureCollection"
-        assert fc["metadata"]["total_count"] == 2
-        assert fc["metadata"]["critical_count"] == 1
-        assert fc["metadata"]["watch_count"] == 1
+        assert fc["metadata"]["total_count"] == base_total + 2
+        assert fc["metadata"]["critical_count"] == base_critical + 1
+        assert fc["metadata"]["watch_count"] == base_watch + 1
         for feat in fc["features"]:
             assert feat["type"] == "Feature"
             assert feat["geometry"]["type"] in {"Polygon", "MultiPolygon"}
@@ -759,11 +767,15 @@ def test_all_environmental_alert_endpoints_geojson_and_rbac() -> None:
         assert client.get("/environmental-alerts/erosion?severity=bogus", headers=pdrrmo_headers).status_code == 422
         assert client.get("/environmental-alerts/erosion?municipality=invalid", headers=pdrrmo_headers).status_code == 422
 
-        norz_alert_id = res_norz.json()["features"][0]["properties"]["id"]
+        norz_alert_id = [
+            f["properties"]["id"]
+            for f in res_norz.json()["features"]
+            if f["properties"]["event_id"] == ev_norz_steep_id
+        ][0]
         drt_alert_id = [
             f["properties"]["id"]
             for f in fc["features"]
-            if f["properties"]["municipality"] == "drt"
+            if f["properties"]["event_id"] == ev_drt_steep_id
         ][0]
 
         # 2. PATCH /environmental-alerts/erosion/{alert_id} (RBAC + municipality isolation)
@@ -892,8 +904,8 @@ def test_all_environmental_alert_endpoints_geojson_and_rbac() -> None:
         sum_pdrrmo = client.get("/environmental-alerts/summary", headers=pdrrmo_headers)
         assert sum_pdrrmo.status_code == 200
         s_data = sum_pdrrmo.json()
-        assert s_data["total_erosion_count"] == 2
-        assert s_data["active_erosion_count"] == 1  # Norzagaray one was acknowledged
+        assert s_data["total_erosion_count"] == base_total + 2
+        assert s_data["active_erosion_count"] == base_active + 1  # Norzagaray one was acknowledged
         assert s_data["microclimate_report_count"] == 1
         assert s_data["severe_microclimate_count"] == 1
         assert s_data["peak_lst_increase_c"] > 4.0

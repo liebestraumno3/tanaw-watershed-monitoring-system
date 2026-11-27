@@ -215,7 +215,7 @@
             <div class="metric-box">
               <span class="metric-label">Flood Volume Increase</span>
               <span class="metric-value data-mono">
-                +{{ hydro.flood_volume_delta_m3 | number:'1.0-0' }} m&sup3;
+                +{{ hydro.flood_volume_delta_m3 | number:'1.0-0' }} m³
               </span>
               <span class="metric-sub">
                 {{ hydro.rainfall_mm | number:'1.0-0' }} mm / {{ hydro.duration_hours | number:'1.0-0' }}h storm
@@ -225,7 +225,7 @@
             <div class="metric-box">
               <span class="metric-label">Peak Discharge Increase</span>
               <span class="metric-value data-mono">
-                +{{ hydro.peak_discharge_delta_m3s | number:'1.2-2' }} m&sup3;/s
+                +{{ hydro.peak_discharge_delta_m3s | number:'1.2-2' }} m³/s
               </span>
               <span class="metric-sub data-mono">
                 Slope {{ hydro.slope_deg | number:'1.1-1' }}&deg;
@@ -249,7 +249,7 @@
             <div class="compare-row">
               <div class="compare-meta">
                 <span>Pre-Disturbance</span>
-                <span class="data-mono">{{ hydro.peak_discharge_pre_m3s | number:'1.2-2' }} m&sup3;/s</span>
+                <span class="data-mono">{{ hydro.peak_discharge_pre_m3s | number:'1.2-2' }} m³/s</span>
               </div>
               <div class="compare-track">
                 <div class="compare-fill fill-pre" [style.width.%]="peakBarPrePct"></div>
@@ -258,7 +258,7 @@
             <div class="compare-row">
               <div class="compare-meta">
                 <span>Post-Disturbance</span>
-                <span class="data-mono">{{ hydro.peak_discharge_post_m3s | number:'1.2-2' }} m&sup3;/s</span>
+                <span class="data-mono">{{ hydro.peak_discharge_post_m3s | number:'1.2-2' }} m³/s</span>
               </div>
               <div class="compare-track">
                 <div class="compare-fill fill-post" [style.width.%]="peakBarPostPct"></div>

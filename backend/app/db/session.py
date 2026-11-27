@@ -1,8 +1,11 @@
 import json
+import logging
 import os
+import socket
 import sqlite3
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, event, ARRAY
+from sqlalchemy.engine.url import make_url
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 
@@ -10,16 +13,38 @@ from app.core.config import settings
 
 load_dotenv()
 
-DATABASE_URL = settings.database_url or os.getenv("DATABASE_URL", "sqlite:///./tanaw_dev.db")
+logger = logging.getLogger(__name__)
 
-# If configured for PostgreSQL but local daemon is not reachable, fall back to SQLite dev DB
-if DATABASE_URL.startswith("postgresql"):
-    import socket
-    try:
-        sock = socket.create_connection(("localhost", 5432), timeout=0.5)
-        sock.close()
-    except (OSError, socket.timeout):
-        DATABASE_URL = "sqlite:///./tanaw_dev.db"
+
+def _resolve_database_url(raw_url: str, *, environment: str) -> str:
+    """Resolve the SQLAlchemy database URL, probing Postgres in non-production."""
+    if not raw_url:
+        return "sqlite:///./tanaw_dev.db"
+    if raw_url.startswith("postgresql"):
+        if (environment or "").strip().lower() == "production":
+            return raw_url
+        parsed = make_url(raw_url)
+        host = parsed.host or "localhost"
+        port = int(parsed.port or 5432)
+        try:
+            sock = socket.create_connection((host, port), timeout=1.0)
+            sock.close()
+            return raw_url
+        except (OSError, socket.timeout):
+            logger.warning(
+                "PostgreSQL at %s:%s is unreachable in %s; falling back to sqlite:///./tanaw_dev.db",
+                host,
+                port,
+                environment,
+            )
+            return "sqlite:///./tanaw_dev.db"
+    return raw_url
+
+
+DATABASE_URL = _resolve_database_url(
+    settings.database_url or os.getenv("DATABASE_URL", "sqlite:///./tanaw_dev.db"),
+    environment=settings.environment,
+)
 
 @compiles(ARRAY, "sqlite")
 def compile_array_sqlite(type_, compiler, **kw):

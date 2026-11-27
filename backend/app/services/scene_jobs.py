@@ -165,10 +165,11 @@ def _atomic_download_scene(
     final_path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = Path(f"{final_path}.{job_id[:8]}.part")
     created_temp_paths.append(temp_path)
+    scale_m = getattr(fetch_scenes_mod, "recommended_scale_m", lambda _s: 10)(query.source)
     _, download_meta = fetch_scenes_mod.download_composite_scene_with_metadata(
         query,
         temp_path,
-        scale_m=10,
+        scale_m=scale_m,
         tile_count=4,
         ee_module=None,
     )
@@ -203,12 +204,13 @@ def run_real_scene_job(job_id: str, *, db: Session | None = None) -> None:
         if metadata["count"] == 0:
             raise RuntimeError("No matching Sentinel-2 or Landsat scenes")
 
+        effective_cloud_pct = float(metadata.get("effective_cloud_pct", job.cloud_pct))
         data_root = raster_storage.get_raster_storage_root()
         raster_path = data_root / f"angat_{metadata['source']}_{job.date_start}_{job.date_end}.tif"
         selected_query = fetch_scenes.SceneQuery(
             job.date_start,
             job.date_end,
-            job.cloud_pct,
+            effective_cloud_pct,
             metadata["source"],
         )
         _, download_meta = _atomic_download_scene(
@@ -218,11 +220,14 @@ def run_real_scene_job(job_id: str, *, db: Session | None = None) -> None:
             job_id=job_id,
             created_temp_paths=created_temp_paths,
         )
+        dl_effective_cloud = download_meta.get("effective_cloud_pct", effective_cloud_pct)
         current_meta = fetch_scenes.build_acquisition_metadata(
             query.source,
             download_meta["selected_source"],
             download_meta["scene_count"],
             composite_used=download_meta["composite_used"],
+            effective_cloud_pct=dl_effective_cloud,
+            requested_cloud_pct=query.cloud_pct,
         )
 
         historical_path: Path | None = None
@@ -239,6 +244,9 @@ def run_real_scene_job(job_id: str, *, db: Session | None = None) -> None:
                 raise RuntimeError(
                     "No historical Sentinel-2 or Landsat scene matched the requested range"
                 )
+            hist_effective_cloud_pct = float(
+                historical_metadata.get("effective_cloud_pct", job.cloud_pct)
+            )
             historical_source = historical_metadata["source"]
             historical_path = data_root / (
                 f"angat_{historical_source}_{job.historical_date_start}_{job.historical_date_end}.tif"
@@ -246,7 +254,7 @@ def run_real_scene_job(job_id: str, *, db: Session | None = None) -> None:
             selected_historical_query = fetch_scenes.SceneQuery(
                 job.historical_date_start,
                 job.historical_date_end,
-                job.cloud_pct,
+                hist_effective_cloud_pct,
                 historical_source,
             )
             _, hist_download_meta = _atomic_download_scene(
@@ -256,11 +264,16 @@ def run_real_scene_job(job_id: str, *, db: Session | None = None) -> None:
                 job_id=job_id,
                 created_temp_paths=created_temp_paths,
             )
+            hist_dl_effective_cloud = hist_download_meta.get(
+                "effective_cloud_pct", hist_effective_cloud_pct
+            )
             historical_meta = fetch_scenes.build_acquisition_metadata(
                 historical_query.source,
                 hist_download_meta["selected_source"],
                 hist_download_meta["scene_count"],
                 composite_used=hist_download_meta["composite_used"],
+                effective_cloud_pct=hist_dl_effective_cloud,
+                requested_cloud_pct=historical_query.cloud_pct,
             )
 
         jrc_water_mask_path = None

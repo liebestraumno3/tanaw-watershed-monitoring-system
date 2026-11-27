@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from typing import List, Optional, Literal
 from datetime import datetime
 
@@ -14,8 +14,7 @@ class DashboardDamLevel(BaseModel):
     level_m: float
     reading_date: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class DashboardSummaryOut(BaseModel):

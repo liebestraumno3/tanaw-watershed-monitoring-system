@@ -743,6 +743,7 @@ def build_scene_processing_metadata(
     reservoir_mask_applied: bool | None = None,
     reservoir_mask_source: str | None = None,
     usable_coverage_pct: float | None = None,
+    scene_ndvi_mean: float | None = None,
 ) -> dict[str, Any]:
     """Build scene processing and imagery quality summary metadata."""
     _ensure_ml_importable()
@@ -844,6 +845,18 @@ def build_scene_processing_metadata(
                 "monsoon cloud blind spots may obscure ground changes."
             )
 
+    raw_scene_ndvi_mean = (
+        scene_ndvi_mean if scene_ndvi_mean is not None else base.get("scene_ndvi_mean")
+    )
+    resolved_scene_ndvi_mean: float | None = None
+    if raw_scene_ndvi_mean is not None and not isinstance(raw_scene_ndvi_mean, bool):
+        try:
+            parsed_ndvi = float(raw_scene_ndvi_mean)
+        except (TypeError, ValueError):
+            parsed_ndvi = None
+        if parsed_ndvi is not None and math.isfinite(parsed_ndvi):
+            resolved_scene_ndvi_mean = round(parsed_ndvi, 4)
+
     metadata: dict[str, Any] = {
         **base,
         "selected_source": selected_source,
@@ -854,6 +867,10 @@ def build_scene_processing_metadata(
         "usable_coverage_pct": resolved_usable_pct,
         "low_usable_coverage": low_usable_coverage,
     }
+    if resolved_scene_ndvi_mean is not None:
+        metadata["scene_ndvi_mean"] = resolved_scene_ndvi_mean
+    else:
+        metadata.pop("scene_ndvi_mean", None)
     if clip_to_watershed is not None:
         metadata["watershed_clipped"] = bool(clip_to_watershed)
     if geometry_mode is not None:
@@ -895,6 +912,7 @@ def read_scene_metadata(raster_ref: str | None, source: str | None = None) -> di
             "quality_warnings": [],
             "usable_coverage_pct": None,
             "low_usable_coverage": False,
+            "scene_ndvi_mean": None,
             "processing_metadata": None,
         }
     resolved = build_scene_processing_metadata(source or "", scene_metadata=raw)
@@ -904,6 +922,7 @@ def read_scene_metadata(raster_ref: str | None, source: str | None = None) -> di
         "quality_warnings": list(resolved.get("quality_warnings") or []),
         "usable_coverage_pct": resolved.get("usable_coverage_pct"),
         "low_usable_coverage": bool(resolved.get("low_usable_coverage", False)),
+        "scene_ndvi_mean": resolved.get("scene_ndvi_mean"),
         "processing_metadata": resolved,
     }
 
@@ -1303,7 +1322,9 @@ def persist_downloaded_scene(
         scene_stack = raster.read(list(range(1, 7))).astype(np.float32)
         qa_mask = _read_qa_mask(raster, source)
         historical_stack, historical_qa_mask = _read_historical_stack_and_qa(
-            historical_raster_path, qa_historical_source,
+            historical_raster_path,
+            qa_historical_source,
+            reference_raster=raster,
         )
         effective_qa_mask = (
             qa_mask | historical_qa_mask
@@ -1344,15 +1365,21 @@ def persist_downloaded_scene(
         )
         stage1_ndvi_threshold = 0.80 if historical_stack is not None else 0.35
         stage1_delta_threshold = -0.10 if historical_stack is not None else -0.15
+        effective_min_pixel_area = (
+            max(1, math.ceil((int(min_pixel_area) * 100.0) / (pixel_size_m ** 2)))
+            if pixel_size_m > 10.0
+            else int(min_pixel_area)
+        )
         result = process_scene(
             scene_stack,
             qa_mask,
             historical_stack=historical_stack,
             ndvi_threshold=stage1_ndvi_threshold,
             delta_threshold=stage1_delta_threshold,
-            min_pixel_area=min_pixel_area,
+            min_pixel_area=effective_min_pixel_area,
             historical_qa_mask=historical_qa_mask,
             candidate_exclusion_mask=exclusion_mask,
+            pixel_size_m=pixel_size_m,
         )
         _write_derived_rasters(
             raster,
@@ -1361,6 +1388,15 @@ def persist_downloaded_scene(
             result["ndvi"],
             result["delta_ndvi"],
         )
+        ndvi_arr = np.asarray(result["ndvi"], dtype=np.float32)
+        in_watershed_valid = usable_mask & (~outside_watershed) & np.isfinite(ndvi_arr)
+        if np.any(in_watershed_valid):
+            scene_ndvi_mean: float | None = round(float(np.mean(ndvi_arr[in_watershed_valid])), 4)
+        else:
+            finite_ndvi = ndvi_arr[np.isfinite(ndvi_arr)]
+            scene_ndvi_mean = (
+                round(float(np.mean(finite_ndvi)), 4) if finite_ndvi.size > 0 else None
+            )
         preliminary_metadata = build_scene_processing_metadata(
             source=source,
             scene_metadata=effective_scene_meta,
@@ -1374,6 +1410,7 @@ def persist_downloaded_scene(
             reservoir_mask_applied=True,
             reservoir_mask_source=reservoir_mask_source,
             usable_coverage_pct=usable_coverage_pct,
+            scene_ndvi_mean=scene_ndvi_mean,
         )
         candidates = result["candidates"]
         if historical_stack is not None:
@@ -1492,6 +1529,7 @@ def persist_downloaded_scene(
             rain30_val = sig.get("rainfall_30d_mm", watershed_precip.get("rainfall_30d_mm"))
             fire_val = sig.get("thermal_hotspot_detected")
             drift_val = sig.get("embedding_drift_score")
+            sar_val = sig.get("sar_delta_vh_db")
 
             candidate["elevation_m"] = float(elev_val) if elev_val is not None else None
             candidate["slope_deg"] = float(slope_val) if slope_val is not None else None
@@ -1504,6 +1542,20 @@ def persist_downloaded_scene(
                 slope_deg=candidate["slope_deg"],
                 rainfall_7d_mm=candidate["rainfall_7d_mm"],
             )
+            likely_driver, driver_rationale = classify_disturbance_driver(
+                slope_deg=candidate["slope_deg"],
+                rainfall_7d_mm=candidate["rainfall_7d_mm"],
+                rainfall_30d_mm=candidate["rainfall_30d_mm"],
+                thermal_hotspot_detected=candidate["thermal_hotspot_detected"],
+                sar_delta_vh_db=float(sar_val) if sar_val is not None else None,
+            )
+            snapshot = candidate.get("feature_snapshot")
+            snapshot_dict = dict(snapshot) if isinstance(snapshot, dict) else {}
+            snapshot_dict["likely_driver"] = likely_driver
+            snapshot_dict["driver_rationale"] = driver_rationale
+            if sar_val is not None:
+                snapshot_dict["sar_delta_vh_db"] = float(sar_val)
+            candidate["feature_snapshot"] = snapshot_dict
 
         dedup_stats: dict[str, int] = {}
         persisted_records: list[tuple[DegradationEvent, dict[str, Any], str]] = []
@@ -1565,6 +1617,7 @@ def persist_downloaded_scene(
         reservoir_mask_applied=True,
         reservoir_mask_source=reservoir_mask_source,
         usable_coverage_pct=usable_coverage_pct,
+        scene_ndvi_mean=scene_ndvi_mean,
     )
     processing_summary["compound_hazard_co_occurrence_note"] = COMPOUND_HAZARD_CO_OCCURRENCE_NOTE
     _write_scene_metadata(str(raster_path), processing_summary)
@@ -1592,17 +1645,69 @@ def _dilate_mask(mask, radius_px: int = 2):
     return out
 
 
-def _read_qa_mask(raster, source: str, *, cloud_buffer_px: int = 2):
+def classify_disturbance_driver(
+    *,
+    slope_deg: float | None = None,
+    rainfall_7d_mm: float | None = None,
+    rainfall_30d_mm: float | None = None,
+    thermal_hotspot_detected: bool | None = None,
+    sar_delta_vh_db: float | None = None,
+) -> tuple[str, str]:
+    """Classify likely disturbance driver from co-occurring terrain, rainfall, fire, and SAR signals."""
+    sar_corroborated = (
+        sar_delta_vh_db is not None
+        and not isinstance(sar_delta_vh_db, bool)
+        and math.isfinite(float(sar_delta_vh_db))
+        and float(sar_delta_vh_db) <= -1.5
+    )
+    sar_suffix = (
+        f" Corroborated by Sentinel-1 SAR VH backscatter drop ({float(sar_delta_vh_db):.2f} dB)."
+        if sar_corroborated
+        else ""
+    )
+    if thermal_hotspot_detected is True:
+        return (
+            "kaingin_or_fire_suspected",
+            "Active FIRMS thermal hotspot co-occurred with canopy loss (triage heuristic, not causal proof)."
+            + sar_suffix,
+        )
+    if (
+        slope_deg is not None
+        and math.isfinite(float(slope_deg))
+        and float(slope_deg) >= 30.0
+        and (
+            (
+                rainfall_7d_mm is not None
+                and math.isfinite(float(rainfall_7d_mm))
+                and float(rainfall_7d_mm) >= 100.0
+            )
+            or (
+                rainfall_30d_mm is not None
+                and math.isfinite(float(rainfall_30d_mm))
+                and float(rainfall_30d_mm) >= 300.0
+            )
+        )
+    ):
+        return (
+            "landslide_or_storm_suspected",
+            "Steep terrain (>=30 deg) with heavy antecedent rainfall co-occurred with canopy loss (triage heuristic, not causal proof)."
+            + sar_suffix,
+        )
+    return (
+        "clearing_or_logging_suspected",
+        "Canopy loss without co-occurring fire hotspot or extreme steep-slope storm rainfall (triage heuristic, requires field verification)."
+        + sar_suffix,
+    )
+
+
+def _qa_array_to_mask(qa, source: str, *, cloud_buffer_px: int = 2):
     import numpy as np
 
-    if raster.count < 7:
-        return np.zeros((raster.height, raster.width), dtype=bool)
-    qa = raster.read(7)
     if source.lower() == "sentinel-2":
         # Dilate cloud & cloud-shadow classes (3, 8, 9, 10) to avoid edge halos;
         # keep water/no-data/saturated/snow un-dilated so shorelines stay crisp.
         cloud_shadow = _dilate_mask(np.isin(qa, [3, 8, 9, 10]), radius_px=cloud_buffer_px)
-        static_invalid = np.isin(qa, [0, 1, 2, 6, 7, 11])
+        static_invalid = np.isin(qa, [0, 1, 2, 6, 7, 11]) | (~np.isfinite(qa))
         return cloud_shadow | static_invalid
     # Float32 rasters exported via GEE .toFloat() store QA_PIXEL as floats;
     # cast to int64 before bitmasking and treat NaNs as Fill (bit 0 = 1).
@@ -1618,12 +1723,25 @@ def _read_qa_mask(raster, source: str, *, cloud_buffer_px: int = 2):
     return cloud_shadow | static_invalid
 
 
+def _read_qa_mask(raster, source: str, *, cloud_buffer_px: int = 2):
+    import numpy as np
+
+    if raster.count < 7:
+        return np.zeros((raster.height, raster.width), dtype=bool)
+    qa = raster.read(7)
+    return _qa_array_to_mask(qa, source, cloud_buffer_px=cloud_buffer_px)
+
+
 def _read_historical_stack(raster_path: str | None):
     stack, _ = _read_historical_stack_and_qa(raster_path, "sentinel-2")
     return stack
 
 
-def _read_historical_stack_and_qa(raster_path: str | None, source: str):
+def _read_historical_stack_and_qa(
+    raster_path: str | None,
+    source: str,
+    reference_raster: Any | None = None,
+):
     if raster_path is None:
         return None, None
     import numpy as np
@@ -1633,6 +1751,73 @@ def _read_historical_stack_and_qa(raster_path: str | None, source: str):
         if raster.count < 6:
             raise ValueError("historical raster must contain at least six ML bands")
         stack = raster.read(list(range(1, 7))).astype(np.float32)
+
+        needs_reproject = False
+        if reference_raster is not None:
+            ref_h = getattr(reference_raster, "height", None)
+            ref_w = getattr(reference_raster, "width", None)
+            ref_transform = getattr(reference_raster, "transform", None)
+            ref_crs = getattr(reference_raster, "crs", None)
+            grid_differs = (
+                (raster.height, raster.width) != (ref_h, ref_w)
+                or raster.transform != ref_transform
+                or raster.crs != ref_crs
+            )
+            if grid_differs:
+                if (
+                    raster.crs is not None
+                    and raster.transform is not None
+                    and ref_crs is not None
+                    and ref_transform is not None
+                ):
+                    needs_reproject = True
+                else:
+                    logger.warning(
+                        "Cannot reproject historical raster %s onto reference grid without CRS/transform",
+                        raster_path,
+                    )
+
+        if needs_reproject:
+            from rasterio.enums import Resampling
+            from rasterio.warp import reproject
+
+            dst_h = int(reference_raster.height)
+            dst_w = int(reference_raster.width)
+            aligned_stack = np.zeros((6, dst_h, dst_w), dtype=np.float32)
+            src_nodata = raster.nodata if raster.nodata is not None else np.nan
+            reproject(
+                source=stack,
+                destination=aligned_stack,
+                src_transform=raster.transform,
+                src_crs=raster.crs,
+                dst_transform=reference_raster.transform,
+                dst_crs=reference_raster.crs,
+                src_nodata=src_nodata,
+                dst_nodata=np.nan,
+                resampling=Resampling.bilinear,
+            )
+            stack = aligned_stack
+
+            if raster.count >= 7:
+                qa_raw = raster.read(7).astype(np.float32)
+                aligned_qa = np.zeros((dst_h, dst_w), dtype=np.float32)
+                qa_invalid_nodata = 0.0 if source.lower() == "sentinel-2" else 1.0
+                reproject(
+                    source=qa_raw,
+                    destination=aligned_qa,
+                    src_transform=raster.transform,
+                    src_crs=raster.crs,
+                    dst_transform=reference_raster.transform,
+                    dst_crs=reference_raster.crs,
+                    src_nodata=np.nan,
+                    dst_nodata=qa_invalid_nodata,
+                    resampling=Resampling.nearest,
+                )
+                qa_mask = _qa_array_to_mask(aligned_qa, source)
+            else:
+                qa_mask = None
+            return stack, qa_mask
+
         qa_mask = _read_qa_mask(raster, source) if raster.count >= 7 else None
         return stack, qa_mask
 

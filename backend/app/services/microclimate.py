@@ -61,6 +61,7 @@ from app.schemas.microclimate import (
     MicroclimateReportProperties,
     MunicipalityEnvironmentalSummary,
 )
+from app.services.hydrology import estimate_angat_slope_deg
 from app.services.spatial_utils import geometry_to_geojson, is_postgis, metric_distance_m
 
 logger = logging.getLogger(__name__)
@@ -73,6 +74,8 @@ ENVIRONMENTAL_MODEL_NOTE = (
 )
 
 SLOPE_TRIGGER_THRESHOLD_DEG = 30.0
+RUSLE_MAX_SLOPE_LENGTH_M = 45.0
+RUSLE_SEDIMENT_DELIVERY_RATIO = 0.55
 NDVI_SOIL_REF = 0.15
 NDVI_FOREST_REF = 0.80
 DEFAULT_PRE_NDVI = 0.78
@@ -328,16 +331,19 @@ def compute_erosion_metrics(
     f_rain = _clamp((rain_7d or 0.0) / 180.0, 0.0, 1.0)
     lsi = round(_clamp(0.45 + 0.25 * f_theta + 0.12 * f_root + 0.08 * f_area + 0.10 * f_rain, 0.0, 1.0), 4)
 
-    # RUSLE: A = R * K * LS * C * P
+    # RUSLE: A = R * K * LS * C * P * SDR (effective plot slope length capped at 45 m)
     r_factor = 6500.0 if (rain_30d or 0.0) > 300.0 else 4500.0
     k_factor = 0.032
-    l_p = _clamp(math.sqrt(hectares * 10000.0), 22.13, 120.0)
+    l_p = _clamp(math.sqrt(hectares * 10000.0), 22.13, RUSLE_MAX_SLOPE_LENGTH_M)
     sin_theta = math.sin(math.radians(min(theta, 89.0)))
     ls_factor = max(0.01, ((l_p / 22.13) ** 0.5) * (16.8 * sin_theta - 0.50))
     c_post = _clamp((ndvi_post - NDVI_SOIL_REF) / (NDVI_FOREST_REF - NDVI_SOIL_REF), 0.0, 1.0) ** 2
     c_rusle = 0.005 + 0.445 * (1.0 - c_post)
     p_factor = 1.0
-    soil_loss = round(r_factor * k_factor * ls_factor * c_rusle * p_factor, 2)
+    soil_loss = round(
+        r_factor * k_factor * ls_factor * c_rusle * p_factor * RUSLE_SEDIMENT_DELIVERY_RATIO,
+        2,
+    )
 
     if theta > 40.0 or lsi >= 0.78 or (theta > 35.0 and (rain_7d or 0.0) >= 100.0):
         risk_level = "critical"
@@ -367,11 +373,19 @@ def evaluate_erosion_landslide_risk(
 ) -> EnvironmentalRiskAlert | None:
     """Evaluate steep-slope (>30 deg) canopy-loss event and upsert Erosion/Landslide alert.
 
-    Returns ``None`` when ``slope_deg`` is missing/<= 30.0 or ``ndvi_delta >= 0.0``.
+    When ``event.slope_deg`` is missing, falls back to ``estimate_angat_slope_deg``
+    using the event geometry centroid. Returns ``None`` when resolved slope is
+    missing/<= 30.0 or ``ndvi_delta >= 0.0``.
     Links ``alert_id`` to the primary ``Alert`` and monotonically escalates
     ``primary_alert.severity`` without ever inserting duplicate rows into ``alerts``.
     """
     slope_val = _finite_float(event.slope_deg)
+    slope_estimated = False
+    if slope_val is None and event.geometry is not None:
+        centroid = _geometry_centroid(event.geometry)
+        slope_val = _finite_float(estimate_angat_slope_deg(centroid.lng, centroid.lat))
+        slope_estimated = slope_val is not None
+
     ndvi_delta_val = _finite_float(event.ndvi_delta)
     if slope_val is None or slope_val <= SLOPE_TRIGGER_THRESHOLD_DEG:
         return None
@@ -418,9 +432,10 @@ def evaluate_erosion_landslide_risk(
     rain_clause = (
         f", 7-day rainfall {rain_7d:.1f} mm" if rain_7d is not None else ""
     )
+    slope_note = " (estimated from Angat topographic prior)" if slope_estimated else ""
     summary = (
         f"Steep-slope canopy loss detected in {mun_label} across {hectares:.2f} ha on "
-        f"{slope_val:.1f}° terrain (NDVI delta {ndvi_delta_val:.3f}{rain_clause}). "
+        f"{slope_val:.1f}° terrain{slope_note} (NDVI delta {ndvi_delta_val:.3f}{rain_clause}). "
         f"Modeled Landslide Susceptibility Index is {lsi:.2f} ({risk_level.upper()}) with "
         f"estimated RUSLE soil erosion of {soil_loss:.1f} t/ha/yr. Physics/GIS risk estimate."
     )

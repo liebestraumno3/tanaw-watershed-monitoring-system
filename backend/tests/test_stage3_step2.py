@@ -466,11 +466,12 @@ def test_dispatcher_gating_payload_formats_and_error_resilience(
             assert "14.50%" in s_text
             assert "low_usable_coverage" in s_text
 
-            # 6. HTTP 500 error caught cleanly and logged without raising
+            # 6. HTTP 500 error caught cleanly after retries and logged without raising
             def failing_post(url: str, *, json: dict[str, Any], timeout: float):
                 return _FakeResponse(500)
 
             monkeypatch.setattr(httpx, "post", failing_post)
+            monkeypatch.setattr(notification_dispatcher.time, "sleep", lambda _secs: None)
             with caplog.at_level(logging.WARNING):
                 res_err = dispatch_scheduled_degradation_alerts(
                     db,
@@ -571,12 +572,13 @@ def test_run_real_scene_job_dispatches_for_scheduled_and_stays_complete_on_webho
         return httpx.Response(503, request=req)
 
     monkeypatch.setattr(httpx, "post", fake_httpx_post)
+    monkeypatch.setattr(notification_dispatcher.time, "sleep", lambda _secs: None)
 
     db = SessionLocal()
     created_scene_ids: list[int] = []
     created_job_ids: list[str] = []
     try:
-        # Scheduled YoY job: even when webhook returns 503, job stays COMPLETE
+        # Scheduled YoY job: even when webhook returns 503 (3 retry attempts), job stays COMPLETE
         sched_job, _ = scene_jobs.enqueue_processing_job(
             db,
             date_start="2026-02-01",
@@ -597,7 +599,7 @@ def test_run_real_scene_job_dispatches_for_scheduled_and_stays_complete_on_webho
         assert refreshed.error_message is None
         assert refreshed.scene_id is not None
         created_scene_ids.append(refreshed.scene_id)
-        assert len(webhook_posts) == 1
+        assert len(webhook_posts) == 3
         assert webhook_posts[0]["url"] == "https://discord.com/api/webhooks/999/xyz"
 
         # Repeat scheduled scan over identical clearing within 60 days is spatially
@@ -628,7 +630,7 @@ def test_run_real_scene_job_dispatches_for_scheduled_and_stays_complete_on_webho
                 .all()
             )
             assert dedup_events == []
-        assert len(webhook_posts) == 1
+        assert len(webhook_posts) == 3
 
         # Even if dispatcher itself throws unexpectedly, job stays COMPLETE
         def exploding_dispatcher(*args, **kwargs):

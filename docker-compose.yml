@@ -31,9 +31,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-tanaw-local-development-secret-key-32-chars}
       JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
-      GEE_SERVICE_ACCOUNT_EMAIL: ${GEE_SERVICE_ACCOUNT_EMAIL:-}
-      GEE_SERVICE_ACCOUNT_JSON_PATH: ${GEE_SERVICE_ACCOUNT_JSON_PATH:-}
-      GEE_PROJECT: ${GEE_PROJECT:-}
+      GEE_SERVICE_ACCOUNT_JSON_PATH: /run/secrets/gee-key.json
       ENABLE_MOCK_ML: ${ENABLE_MOCK_ML:-false}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
       RASTER_STORAGE_ROOT: ${RASTER_STORAGE_ROOT:-/var/lib/tanaw/rasters}
@@ -52,6 +50,7 @@ services:
       - ./backend/app:/app/app
       - ./backend/alembic:/app/alembic
       - tanaw-raster-data:/var/lib/tanaw/rasters
+      - ${GEE_SERVICE_ACCOUNT_JSON_PATH:-./backend/gee-key.json}:/run/secrets/gee-key.json:ro
 
   worker:
     build:
@@ -73,9 +72,7 @@ services:
       JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-480}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:4200,http://127.0.0.1:4200}
       ENABLE_MOCK_ML: ${ENABLE_MOCK_ML:-false}
-      GEE_SERVICE_ACCOUNT_EMAIL: ${GEE_SERVICE_ACCOUNT_EMAIL:-}
-      GEE_SERVICE_ACCOUNT_JSON_PATH: ${GEE_SERVICE_ACCOUNT_JSON_PATH:-}
-      GEE_PROJECT: ${GEE_PROJECT:-}
+      GEE_SERVICE_ACCOUNT_JSON_PATH: /run/secrets/gee-key.json
       RASTER_STORAGE_ROOT: ${RASTER_STORAGE_ROOT:-/var/lib/tanaw/rasters}
       RASTER_RETENTION_DAYS: ${RASTER_RETENTION_DAYS:-90}
       SCAN_INTERVAL_DAYS: ${SCAN_INTERVAL_DAYS:-4}
@@ -90,6 +87,7 @@ services:
     volumes:
       - ./backend/app:/app/app
       - tanaw-raster-data:/var/lib/tanaw/rasters
+      - ${GEE_SERVICE_ACCOUNT_JSON_PATH:-./backend/gee-key.json}:/run/secrets/gee-key.json:ro
 
   frontend:
     build:

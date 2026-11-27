@@ -167,6 +167,19 @@ export class MicroclimatePanelComponent implements OnInit {
     this.selectedTier = 'all';
   }
 
+  get footnoteLines(): string[] {
+    const lines: string[] = [];
+    const note = this.modelNote.trim();
+    const disc = this.disclaimer.trim();
+    if (note) {
+      lines.push(note);
+    }
+    if (disc && disc !== note) {
+      lines.push(disc);
+    }
+    return lines;
+  }
+
   get filteredReports(): MicroclimateReportFeature[] {
     if (this.selectedTier === 'all') {
       return this.reports;

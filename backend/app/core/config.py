@@ -31,9 +31,12 @@ def parse_int_env(name: str, default: int, *, minimum: int | None = None) -> int
     return value
 
 
+_DEFAULT_ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+
+
 @dataclass(frozen=True)
 class Settings:
-    environment: str = os.getenv("ENVIRONMENT", "development").lower()
+    environment: str = _DEFAULT_ENVIRONMENT
     database_url: str = os.getenv("DATABASE_URL", "")
     jwt_secret: str = os.getenv("JWT_SECRET", "tanaw-local-development-secret-key-32-chars")
     jwt_algorithm: str = os.getenv("JWT_ALGORITHM", "HS256")
@@ -51,6 +54,25 @@ class Settings:
     scan_interval_days: int = parse_int_env("SCAN_INTERVAL_DAYS", 4, minimum=1)
     job_stale_timeout_minutes: int = parse_int_env("JOB_STALE_TIMEOUT_MINUTES", 30, minimum=1)
     worker_poll_seconds: int = parse_int_env("WORKER_POLL_SECONDS", 15, minimum=1)
+    auth_rate_limit_max_attempts: int = parse_int_env("AUTH_RATE_LIMIT_MAX_ATTEMPTS", 10, minimum=0)
+    auth_rate_limit_window_seconds: int = parse_int_env(
+        "AUTH_RATE_LIMIT_WINDOW_SECONDS", 300, minimum=1
+    )
+    enable_pagasa_poller: bool = _bool(
+        "ENABLE_PAGASA_POLLER", _DEFAULT_ENVIRONMENT == "production"
+    )
+    pagasa_poll_interval_minutes: int = parse_int_env(
+        "PAGASA_POLL_INTERVAL_MINUTES", 360, minimum=1
+    )
+    log_format: str = (
+        os.getenv(
+            "LOG_FORMAT",
+            "json" if _DEFAULT_ENVIRONMENT == "production" else "text",
+        )
+        .strip()
+        .lower()
+        or ("json" if _DEFAULT_ENVIRONMENT == "production" else "text")
+    )
 
     def validate(self) -> None:
         if self.jwt_expire_minutes <= 0:

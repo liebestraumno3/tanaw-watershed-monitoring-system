@@ -1,0 +1,332 @@
+{
+  "project": "TANAW Watershed Monitoring — Backend 100% Completion Plan",
+  "branch": "remediate_audit_findings_ml",
+  "goal": "Close all remaining P0/P1 backend bugs, placeholder endpoints, RBAC gaps, CI drift, and production hardening items to reach 100% backend readiness for thesis defense and production deployment.",
+  "baseline": {
+    "backend_pytest_passed": 160,
+    "backend_ruff_errors": 0,
+    "alembic_head": "a7b3c9d1e5f2"
+  },
+  "targets": [
+    {
+      "id": "target-1-db-connection",
+      "title": "Fix Silent SQLite Fallback & Docker Postgres Host Probing",
+      "priority": "P0",
+      "problem": "backend/app/db/session.py probes hardcoded ('localhost', 5432) whenever DATABASE_URL starts with 'postgresql' and silently falls back to 'sqlite:///./tanaw_dev.db' if unreachable. Inside Docker Compose (docker-compose.yml / docker-compose.prod.yml), PostgreSQL runs at db:5432 rather than localhost:5432, causing backend and worker containers to drop silently to separate container-local SQLite files even when ENVIRONMENT=production.",
+      "design_decisions": [
+        "Parse the target host and port directly from DATABASE_URL using sqlalchemy.engine.url.make_url instead of hardcoding either localhost or db, so local dev (localhost:5432), Docker Compose (db:5432), and external managed Postgres all probe the actual target host.",
+        "When environment == 'production', never fall back to SQLite; return raw_url unconditionally so unreachable Postgres fails fast rather than silently splitting state across containers.",
+        "In non-production environments, probe socket.create_connection((host, port), timeout=1.0), log a warning naming {host}:{port} on failure, and fall back to 'sqlite:///./tanaw_dev.db'."
+      ],
+      "edits": [
+        {
+          "file": "backend/app/db/session.py",
+          "line_ranges": [
+            "1-23",
+            "137-143"
+          ],
+          "symbols": [
+            "_resolve_database_url",
+            "DATABASE_URL"
+          ],
+          "changes": [
+            "Import logging and add 'from sqlalchemy.engine.url import make_url'. Create module logger = logging.getLogger(__name__).",
+            "Implement '_resolve_database_url(raw_url: str, *, environment: str) -> str': if not raw_url, return 'sqlite:///./tanaw_dev.db'; if raw_url.startswith('postgresql'): if environment == 'production', return raw_url unconditionally; otherwise parse parsed = make_url(raw_url), extract host = parsed.host or 'localhost' and port = int(parsed.port or 5432), probe socket.create_connection((host, port), timeout=1.0), return raw_url if reachable, or log a warning naming f'{host}:{port}' and return 'sqlite:///./tanaw_dev.db' on (OSError, socket.timeout). Return raw_url for all other URLs.",
+            "Replace lines 13-22 with: DATABASE_URL = _resolve_database_url(settings.database_url or os.getenv('DATABASE_URL', 'sqlite:///./tanaw_dev.db'), environment=settings.environment)."
+          ]
+        }
+      ],
+      "pitfalls": [
+        "Must parse host/port from DATABASE_URL rather than hardcoding localhost or db so both Docker and local setups work seamlessly.",
+        "Must never silently downgrade ENVIRONMENT=production to SQLite."
+      ],
+      "tests": [
+        "backend/tests/test_production_readiness.py::test_session_resolve_database_url_probes_configured_host_and_blocks_prod_sqlite_fallback"
+      ],
+      "verification": "cd backend && pytest -q tests/test_production_readiness.py -k resolve_database_url"
+    },
+    {
+      "id": "target-2-auth-viewer-rbac",
+      "title": "Fix Province-Wide Viewer 404 & Add Alert Access Helper",
+      "priority": "P0",
+      "problem": "backend/app/core/authorization.py::can_access_event only grants province-wide access (municipality is None) when role in {'admin', 'reviewer'}. Because 'viewer' is the default User.role, province-wide PDRRMO/DENR viewers can list events on GET /events but receive 404 on GET /events/{id}, GET /events/{id}/evidence, and GET /hydrology/simulations/{event_id}. Additionally, there is no alert-level scoping helper for secondary alert routes.",
+      "design_decisions": [
+        "Grant read access in can_access_event(user, event) to any authenticated province-wide user (user.municipality is None), regardless of whether role is 'viewer', 'reviewer', or 'admin'.",
+        "Keep write/mutation protection intact via require_reviewer(current_user) on mutating routes (PATCH /events/{id}, POST /notifications/simulate, POST /alerts/{alert_id}/notify-test, etc.).",
+        "Introduce can_access_alert(user, alert) and require_alert_access(user, alert) in authorization.py using the same 404-not-found pattern to avoid leaking cross-municipality alert existence."
+      ],
+      "edits": [
+        {
+          "file": "backend/app/core/authorization.py",
+          "line_ranges": [
+            "1-27"
+          ],
+          "symbols": [
+            "can_access_event",
+            "require_event_access",
+            "can_access_alert",
+            "require_alert_access"
+          ],
+          "changes": [
+            "Import Alert alongside DegradationEvent and User from app.models.models.",
+            "Update can_access_event(user: User, event: DegradationEvent) -> bool (lines 16-22): return True whenever user.municipality is None (covers 'viewer', 'reviewer', and 'admin' province-wide accounts); otherwise keep municipal scoping: return any(alert.municipality == user.municipality for alert in (event.alerts or [])).",
+            "Add can_access_alert(user: User, alert: Alert) -> bool: return True if user.municipality is None, else return alert.municipality == user.municipality.",
+            "Add require_alert_access(user: User, alert: Alert) -> None: if not can_access_alert(user, alert): raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Alert not found')."
+          ]
+        }
+      ],
+      "pitfalls": [
+        "Mutations still enforce require_reviewer(current_user), so granting province-wide viewers read access in can_access_event does not weaken write RBAC.",
+        "Existing tests in test_microclimate.py and test_stage5_integration.py already expect province-wide viewers to have read access and receive 403 on mutations."
+      ],
+      "tests": [
+        "backend/tests/test_production_readiness.py::test_province_wide_viewer_can_read_event_detail_and_secondary_routes_but_cannot_mutate"
+      ],
+      "verification": "cd backend && pytest -q tests/test_production_readiness.py tests/test_stage5_integration.py tests/test_microclimate.py"
+    },
+    {
+      "id": "target-3-api-placeholders",
+      "title": "Replace Synthetic Dashboard Coordinates, Placeholder Imagery URLs & Fake Timeline NDVI",
+      "priority": "P0",
+      "problem": "GET /dashboard/map synthesizes fake lat/lon coordinates from loop index idx instead of using event.geometry centroids; GET /imagery/before-after/{event_id} returns dummy /placeholder-imagery/event-{id}-before.png and -after.png URLs; and GET /imagery/timeline fabricates ndvi_mean as '0.65 - (scene.cloud_cover_pct / 400.0)' instead of reading persisted scene NDVI metrics or returning null on sparse gaps.",
+      "design_decisions": [
+        "Extract real WGS84 centroids via geoalchemy2.shape.to_shape(event.geometry).centroid in GET /dashboard/map, using stable int(event.id) for pin ID and falling back to (ANGAT_REF_LAT, ANGAT_REF_LON) with a warning log only when geometry is null or empty.",
+        "Persist real 'scene_ndvi_mean' inside scene processing metadata (.metadata.json) during persist_downloaded_scene so timeline reads do not need to scan large GeoTIFFs on every request when un-scoped.",
+        "In GET /imagery/before-after/{event_id}, resolve real backend endpoints (/scenes/{id}/true-color and /events/{id}/evidence) using the scene's local raster/historical_raster_path or prior completed scene, never /placeholder-imagery/...",
+        "In GET /imagery/timeline, resolve ndvi_mean strictly from: (1) metadata scene_ndvi_mean when unscoped, (2) local .ndvi.tif band-1 valid pixel mean via lazy rasterio import, (3) event feature_snapshot['ndvi'] mean (municipality-scoped if applicable), or (4) None (explicit sparse-data gap, never synthetic)."
+      ],
+      "edits": [
+        {
+          "file": "backend/app/api/routers/dashboard.py",
+          "line_ranges": [
+            "4-14",
+            "65",
+            "144-174"
+          ],
+          "symbols": [
+            "get_dashboard_summary",
+            "get_dashboard_map"
+          ],
+          "changes": [
+            "Import logging, timezone from datetime, to_shape from geoalchemy2.shape, and ANGAT_REF_LAT, ANGAT_REF_LON from app.services.spatial_utils.",
+            "In get_dashboard_summary (line 65): replace deprecated datetime.utcnow() with datetime.now(timezone.utc).replace(tzinfo=None).",
+            "In get_dashboard_map (lines 160-163): replace 'lat = 14.87 + (idx * 0.003) % 0.15' and 'lon = 121.07 + (idx * 0.005) % 0.20' with centroid extraction: parse shp = to_shape(event.geometry) if event.geometry is not None else None; if shp is not None and not shp.is_empty, compute centroid = shp.centroid, lat = float(centroid.y), lon = float(centroid.x); else log a warning and fall back to (ANGAT_REF_LAT, ANGAT_REF_LON). Use id=int(event.id) instead of idx + 1."
+          ]
+        },
+        {
+          "file": "backend/app/services/ml_persistence.py",
+          "line_ranges": [
+            "728-909",
+            "1340-1385",
+            "1570-1589"
+          ],
+          "symbols": [
+            "build_scene_processing_metadata",
+            "read_scene_metadata",
+            "persist_downloaded_scene"
+          ],
+          "changes": [
+            "Add optional keyword parameter 'scene_ndvi_mean: float | None = None' to build_scene_processing_metadata(...). If scene_ndvi_mean is finite (or finite in existing scene_metadata.get('scene_ndvi_mean')), include 'scene_ndvi_mean': round(float(...), 4) in the returned metadata dictionary.",
+            "Expose 'scene_ndvi_mean': resolved.get('scene_ndvi_mean') in the normalized dict returned by read_scene_metadata(...), defaulting to None when raw metadata is absent.",
+            "In persist_downloaded_scene(...), compute scene_ndvi_mean from result['ndvi'] over valid in-watershed pixels (usable_mask & (~outside_watershed) & np.isfinite(ndvi_arr), falling back to np.isfinite(ndvi_arr) if empty), and pass scene_ndvi_mean=scene_ndvi_mean into both build_scene_processing_metadata(...) calls (lines 1367 and 1570) so .metadata.json persists the real mean NDVI."
+          ]
+        },
+        {
+          "file": "backend/app/api/routers/imagery.py",
+          "line_ranges": [
+            "1-202"
+          ],
+          "symbols": [
+            "get_before_after",
+            "get_timeline",
+            "_resolve_before_after_urls",
+            "_resolve_scene_ndvi_mean"
+          ],
+          "changes": [
+            "Add helper _resolve_before_after_urls(db: Session, event: DegradationEvent, scene: NdviScene | None) -> tuple[str, str]: compute after_image_url = f'/scenes/{scene.id}/true-color' if scene has a local .true-color.tif file, else f'/events/{event.id}/evidence' if event.evidence_image_path is set, else f'/scenes/{event.scene_id}/true-color'. Compute before_image_url by (a) reading read_scene_metadata(scene.raster_ref, scene.source).get('historical_raster_path') and querying matching NdviScene.raster_ref -> f'/scenes/{hist_scene.id}/true-color', (b) else querying latest prior ProcessingStatus.COMPLETE NdviScene with capture_date < scene.capture_date -> f'/scenes/{prior_scene.id}/true-color', (c) else f'/events/{event.id}/evidence' if event.evidence_image_path is set, (d) else f'/scenes/{event.scene_id}/true-color'.",
+            "Update get_before_after (lines 65-72) to call _resolve_before_after_urls(db, event, scene) instead of returning '/placeholder-imagery/event-{event_id}-before.png' / '-after.png'.",
+            "Add helper _resolve_scene_ndvi_mean(db: Session, scene: NdviScene, user_mun: Municipality | None) -> Optional[float]: (a) if user_mun is None, return finite scene_ndvi_mean from read_scene_metadata(scene.raster_ref, scene.source); (b) else/if missing and scene.raster_ref is a local file path with Path(f'{scene.raster_ref}.ndvi.tif').is_file(), lazily import numpy & rasterio, read band 1, mask nodata and non-finite pixels, and return round(float(np.mean(valid)), 4); (c) else query DegradationEvent rows for scene.id (joined to Alert and filtered by Alert.municipality == user_mun when user_mun is not None), average finite feature_snapshot['ndvi'] values, and return round(mean, 4); (d) else return None.",
+            "Update get_timeline (line 120) to replace 'baseline = 0.65 - (scene.cloud_cover_pct / 400.0)' with 'ndvi_mean = _resolve_scene_ndvi_mean(db, scene, user_mun)'."
+          ]
+        }
+      ],
+      "pitfalls": [
+        "BeforeAfterOut requires non-empty str URLs (test_before_after_schema) and TimelineNdviPoint.ndvi_mean is Optional[float] where missing data must be None, never 0.0 (test_imagery_timeline_gaps_null).",
+        "Keep rasterio import lazy inside _resolve_scene_ndvi_mean to avoid import-time failures in minimal environments."
+      ],
+      "tests": [
+        "backend/tests/test_production_readiness.py::test_dashboard_map_returns_real_geometry_centroids",
+        "backend/tests/test_production_readiness.py::test_imagery_before_after_uses_real_scene_and_evidence_urls",
+        "backend/tests/test_production_readiness.py::test_imagery_timeline_uses_real_ndvi_mean_and_null_when_missing"
+      ],
+      "verification": "cd backend && pytest -q tests/test_production_readiness.py tests/test_smoke.py tests/test_stage1_verification.py"
+    },
+    {
+      "id": "target-4-secondary-rbac",
+      "title": "Enforce require_event_access & Municipality/Role Scoping on Secondary Routes",
+      "priority": "P0",
+      "problem": "Secondary routes lack full RBAC and municipality isolation: GET /imagery/before-after/{event_id} does not check require_event_access; GET /imagery/timeline silently ignores invalid municipality params and does not use resolve_municipality_scope; POST /notifications/simulate and GET /notifications/preview/{event_id} do not enforce require_event_access (and simulate lacks require_reviewer); and POST /alerts/{alert_id}/notify-test lacks require_reviewer and require_alert_access.",
+      "design_decisions": [
+        "Standardize municipality query/user resolution across imagery.py via resolve_municipality_scope(current_user, municipality) so municipal users cannot override scope and invalid municipality strings consistently return 422.",
+        "Eagerly load DegradationEvent.alerts (joinedload) before calling require_event_access(current_user, event) on event-backed secondary endpoints so cross-municipality accesses return 404 without leaking existence.",
+        "Require reviewer/admin role (require_reviewer) on mutating notification endpoints (POST /notifications/simulate and POST /alerts/{alert_id}/notify-test), while leaving GET /notifications/preview/{event_id} and GET /imagery/before-after/{event_id} readable by province-wide viewers."
+      ],
+      "edits": [
+        {
+          "file": "backend/app/api/routers/imagery.py",
+          "line_ranges": [
+            "1-16",
+            "47-96"
+          ],
+          "symbols": [
+            "get_before_after",
+            "get_timeline"
+          ],
+          "changes": [
+            "Import joinedload from sqlalchemy.orm, require_event_access from app.core.authorization, and resolve_municipality_scope from app.services.spatial_utils.",
+            "In get_before_after (lines 53-60): load DegradationEvent with .options(joinedload(DegradationEvent.alerts)) and immediately call require_event_access(current_user, event) after the None -> 404 check.",
+            "In get_timeline (lines 87-95): replace inline current_user.municipality / Municipality(municipality) parsing with 'user_mun = resolve_municipality_scope(current_user, municipality)'."
+          ]
+        },
+        {
+          "file": "backend/app/api/routers/notifications.py",
+          "line_ranges": [
+            "1-57"
+          ],
+          "symbols": [
+            "simulate_notification_endpoint",
+            "notification_preview"
+          ],
+          "changes": [
+            "Import joinedload from sqlalchemy.orm, require_event_access and require_reviewer from app.core.authorization, and DegradationEvent from app.models.models.",
+            "In simulate_notification_endpoint (POST /notifications/simulate): call require_reviewer(current_user); query DegradationEvent with .options(joinedload(DegradationEvent.alerts)).filter(DegradationEvent.id == payload.event_id).first(), raise 404 if None, and call require_event_access(current_user, event) before simulate_event_notification.",
+            "In notification_preview (GET /notifications/preview/{event_id}): query DegradationEvent with .options(joinedload(DegradationEvent.alerts)).filter(DegradationEvent.id == event_id).first(), raise 404 if None, and call require_event_access(current_user, event) before build_preview."
+          ]
+        },
+        {
+          "file": "backend/app/api/routers/alerts.py",
+          "line_ranges": [
+            "1-92"
+          ],
+          "symbols": [
+            "get_alerts_summary",
+            "notify_test"
+          ],
+          "changes": [
+            "Import timezone from datetime and require_alert_access, require_reviewer from app.core.authorization.",
+            "In get_alerts_summary (line 35): replace deprecated datetime.utcnow() with datetime.now(timezone.utc).replace(tzinfo=None).",
+            "In notify_test (POST /alerts/{alert_id}/notify-test, lines 76-92): call require_reviewer(current_user), fetch Alert, raise 404 if None, and call require_alert_access(current_user, alert) before simulate_notification."
+          ]
+        }
+      ],
+      "pitfalls": [
+        "Existing test_router_integration.py::test_notifications_simulate authenticates as pdrrmo@tanaw.gov.ph (role='admin', municipality=None), which satisfies both require_reviewer and require_event_access."
+      ],
+      "tests": [
+        "backend/tests/test_production_readiness.py::test_secondary_routes_enforce_municipality_and_reviewer_rbac"
+      ],
+      "verification": "cd backend && pytest -q tests/test_production_readiness.py tests/test_router_integration.py tests/test_smoke.py"
+    },
+    {
+      "id": "target-5-ci-and-prod-hardening",
+      "title": "CI Dependency Parity, GEE DEM Upgrade & Reverse-Proxy X-Real-IP Rate Limiting",
+      "priority": "P1",
+      "problem": ".github/workflows/backend-ci.yml only installs backend/requirements.txt (missing numpy, pandas, rasterio, shapely, scikit-learn, joblib, earthengine-api required by ml_persistence and tests); ml/ingestion/fetch_scenes.py uses deprecated Earth Engine dataset COPERNICUS/DEM/GLO30; and auth.py login rate limiting uses request.client.host instead of Caddy's X-Real-IP header.",
+      "design_decisions": [
+        "Install both backend/requirements.txt and ml/requirements.txt in backend-ci.yml (matching backend/Dockerfile) and cache pip against both files.",
+        "Upgrade COPERNICUS_DEM_COLLECTION to 'COPERNICUS/DEM/GLO30_2024_1' in ml/ingestion/fetch_scenes.py; ml/tests/test_stage4_verification.py already imports COPERNICUS_DEM_COLLECTION directly.",
+        "Add extract_client_ip(request) to backend/app/core/rate_limit.py preferring non-empty X-Real-IP (as forwarded by deploy/Caddyfile.example), falling back to request.client.host, then 'unknown', and call it from auth.py::login."
+      ],
+      "edits": [
+        {
+          "file": ".github/workflows/backend-ci.yml",
+          "line_ranges": [
+            "19-33"
+          ],
+          "symbols": [
+            "lint-and-test"
+          ],
+          "changes": [
+            "Update actions/setup-python@v5 cache-dependency-path to a multi-line string listing both backend/requirements.txt and ml/requirements.txt.",
+            "Update the 'Install dependencies' step (lines 24-27) to install both requirement files: 'pip install -r requirements.txt -r ../ml/requirements.txt' followed by 'pip install ruff pytest'."
+          ]
+        },
+        {
+          "file": "ml/ingestion/fetch_scenes.py",
+          "line_ranges": [
+            "53",
+            "974",
+            "1024"
+          ],
+          "symbols": [
+            "COPERNICUS_DEM_COLLECTION",
+            "fetch_candidate_terrain"
+          ],
+          "changes": [
+            "Line 53: change COPERNICUS_DEM_COLLECTION = 'COPERNICUS/DEM/GLO30' to COPERNICUS_DEM_COLLECTION = 'COPERNICUS/DEM/GLO30_2024_1'.",
+            "Lines 974 & 1024: update the docstring and logger warning reference from COPERNICUS/DEM/GLO30 to COPERNICUS/DEM/GLO30_2024_1."
+          ]
+        },
+        {
+          "file": "backend/app/core/rate_limit.py",
+          "line_ranges": [
+            "1-99"
+          ],
+          "symbols": [
+            "extract_client_ip"
+          ],
+          "changes": [
+            "Import Any from typing and add 'extract_client_ip(request: Any) -> str': read request.headers.get('X-Real-IP') when headers exist and return stripped value if non-empty; else return str(request.client.host).strip() when request.client and request.client.host are truthy; else return 'unknown'. Document alignment with deploy/Caddyfile.example (header_up X-Real-IP {remote_host})."
+          ]
+        },
+        {
+          "file": "backend/app/api/routers/auth.py",
+          "line_ranges": [
+            "7",
+            "60-65"
+          ],
+          "symbols": [
+            "login"
+          ],
+          "changes": [
+            "Import extract_client_ip alongside login_rate_limiter from app.core.rate_limit.",
+            "Replace line 62 ('client_ip = request.client.host if request.client and request.client.host else \"unknown\"') with 'client_ip = extract_client_ip(request)'."
+          ]
+        }
+      ],
+      "pitfalls": [
+        "TestClient passes 'testclient' as request.client.host when X-Real-IP is absent, so falling back to request.client.host preserves all existing rate-limit tests.",
+        "Note in docs/ops that SlidingWindowRateLimiter remains per-process in memory if multiple Uvicorn workers run without a shared store."
+      ],
+      "tests": [
+        "backend/tests/test_production_readiness.py::test_login_rate_limiter_uses_x_real_ip_header",
+        "backend/tests/test_production_readiness.py::test_copernicus_dem_collection_updated_and_backend_ci_installs_ml_requirements"
+      ],
+      "verification": "cd backend && pytest -q tests/test_production_readiness.py tests/test_security_and_ops.py && cd ../ml && pytest -q tests/test_stage4_verification.py tests/test_smoke.py"
+    }
+  ],
+  "new_tests": {
+    "file": "backend/tests/test_production_readiness.py",
+    "cases": [
+      "test_session_resolve_database_url_probes_configured_host_and_blocks_prod_sqlite_fallback",
+      "test_province_wide_viewer_can_read_event_detail_and_secondary_routes_but_cannot_mutate",
+      "test_dashboard_map_returns_real_geometry_centroids",
+      "test_imagery_before_after_uses_real_scene_and_evidence_urls",
+      "test_imagery_timeline_uses_real_ndvi_mean_and_null_when_missing",
+      "test_secondary_routes_enforce_municipality_and_reviewer_rbac",
+      "test_login_rate_limiter_uses_x_real_ip_header",
+      "test_copernicus_dem_collection_updated_and_backend_ci_installs_ml_requirements"
+    ]
+  },
+  "verification_commands": [
+    "cd backend && pytest -q",
+    "ruff check backend/app backend/tests",
+    "cd ml && pytest -q tests/test_stage4_verification.py tests/test_smoke.py",
+    "docker compose -f docker-compose.yml up -d db && cd backend && alembic upgrade head"
+  ],
+  "cleanup_before_merge": [
+    "Remove untracked legacy debug scripts: backend/debug_ac1.py, backend/debug_attrs.py, backend/debug_routes.py.",
+    "Investigate and resolve the 2 pre-existing test failures observed mid-run in ml/tests/.",
+    "Run full backend + ML test suites and PostGIS container smoke verification, then commit all changes cleanly on remediate_audit_findings_ml."
+  ]
+}

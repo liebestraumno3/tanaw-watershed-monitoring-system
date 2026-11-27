@@ -24,6 +24,7 @@ from app.bootstrap import bootstrap_production_db
 from app.core.config import parse_int_env
 from app.db.session import SessionLocal
 from app.models.models import ProcessingJob
+from app.services.pagasa_telemetry import sync_pagasa_dam_levels_if_due
 from app.services.raster_storage import cleanup_old_rasters
 from app.services.scene_jobs import (
     SessionLocal as SceneJobsSessionLocal,
@@ -109,6 +110,17 @@ def run_worker_cycle(
                 )
 
         cleanup = cleanup_old_rasters(session)
+        try:
+            pagasa_sync = sync_pagasa_dam_levels_if_due(session)
+        except Exception as exc:
+            logger.warning("PAGASA dam level polling failed in worker cycle: %s", exc)
+            pagasa_sync = {
+                "status": "error",
+                "inserted": 0,
+                "skipped": 0,
+                "dams": [],
+                "error": str(exc),
+            }
         return {
             "watchdog": watchdog,
             "backfill_job_id": backfill_job.id if backfill_job is not None else None,
@@ -116,6 +128,7 @@ def run_worker_cycle(
             "claimed_job_id": claimed_job.id if claimed_job is not None else None,
             "executed_job_status": executed_job_status,
             "cleanup": cleanup,
+            "pagasa_sync": pagasa_sync,
         }
     finally:
         if owns_session:

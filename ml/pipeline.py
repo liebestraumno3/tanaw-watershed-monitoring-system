@@ -44,11 +44,12 @@ def process_scene(
     historical_stack: NDArrayF | None = None,
     ndvi_threshold: float = 0.35,
     delta_threshold: float = -0.15,
-    min_pixel_area: int = 6,
+    min_pixel_area: int | None = None,
     rf_model: Any | None = None,
     rf_threshold: float = 0.840,
     historical_qa_mask: NDArray[np.bool_] | None = None,
     candidate_exclusion_mask: NDArray[np.bool_] | None = None,
+    pixel_size_m: float = 10.0,
 ) -> dict[str, Any]:
     """Mask a scene, compute NDVI/features, and produce rule-based candidates."""
     effective_qa_mask = qa_mask
@@ -89,6 +90,7 @@ def process_scene(
         ndvi_threshold=ndvi_threshold,
         delta_threshold=delta_threshold,
         min_pixel_area=min_pixel_area,
+        pixel_size_m=pixel_size_m,
     )
 
     contract = detect_model_contract(rf_model) if rf_model is not None else None
